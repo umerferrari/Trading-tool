@@ -71,6 +71,24 @@ def main():
             page.wait_for_function("[...document.querySelectorAll('#quality tr')].filter(r=>r.textContent.includes('READY')).length===5")
             page.wait_for_function("document.querySelector('#q-mark').textContent==='100.25' && document.querySelector('#q-last').textContent==='100'")
             assert page.locator('#price').inner_text()=='100'
+            assert page.locator('#watchlist tr').count()==5
+            page.locator('#watchlist button[data-coin=ETH]').click()
+            assert page.locator('#coin').input_value()=='ETH'
+            page.locator('#watchlist button[data-coin=BTC]').click()
+            page.locator('#watchlist-sort').select_option('spread')
+            page.locator('#chart-period').select_option('5')
+            page.wait_for_function("document.querySelector('#chart-detail').textContent.includes('BTC ·')")
+            page.locator('#chart-in').click()
+            page.locator('#chart-reset').click()
+            page.locator('#chart-period').select_option('1')
+            page.locator('#candle').focus()
+            page.keyboard.press('+')
+            page.locator('#opportunity-panel details summary').click()
+            with page.expect_download() as journal_dl:
+                page.locator('#journal-export').click()
+            assert journal_dl.value.suggested_filename=='ferrari-opportunity-journal.json'
+            page.locator('#opportunity-panel details summary').click()
+
             page.locator('#price-type').select_option('mark')
             assert page.locator('#price').inner_text()=='100.25'
             page.locator('#price-type').select_option('last')
