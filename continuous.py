@@ -10,6 +10,7 @@ import sqlite3
 import time
 
 from market_history import COINS, INTERVALS, download
+from directional_validation import direction_report
 
 
 def validate_rows(rows, end, step):
@@ -61,7 +62,7 @@ class Ledger:
                 delta=direction*r-abs(direction)*c/10000; trades+=bool(direction); net+=delta; eq+=delta; peak=max(peak,eq); dd=max(dd,(peak-eq)/peak)
         gates={'minimum_200_resolved':n>=200,'minimum_20_trades':trades>=20,'beats_frozen_base_rate':n>0 and brier<base,'positive_net':net>0,'drawdown_under_5pct':dd<=.05,'no_unresolved_targets':pending==0}
         # A freshly issued next-candle prediction is normally pending; this gate is descriptive, not a promotion decision.
-        return {'resolved':n,'unresolved':pending,'brier':brier,'baseline_brier':base,'trades':trades,'net_fixed_notional':net,'max_drawdown':dd,'review_gates':gates,'automatic_promotion':False,'limitations':'Prospective candle-close labels; assumed cost, fixed-notional research, no actual orders. Missing outcomes remain unresolved.'}
+        return {'resolved':n,'unresolved':pending,'brier':brier,'baseline_brier':base,'trades':trades,'net_fixed_notional':net,'max_drawdown':dd,'review_gates':gates,'directional':direction_report(rows),'automatic_promotion':False,'limitations':'Prospective candle-close labels; assumed cost, fixed-notional research, no actual orders. Missing outcomes remain unresolved.'}
 
 
 class Worker:

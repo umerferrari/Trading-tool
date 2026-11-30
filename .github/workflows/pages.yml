@@ -2,7 +2,7 @@ name: public-market-pages
 on:
   push:
     branches: [main]
-    paths: ['docs/**', '.github/workflows/pages.yml', 'public_research.py', 'advanced.py', 'research.py', 'market_history.py', 'requirements-research.txt', 'tests/live_browser.py', 'tests/browser_smoke.py', 'verify_live.py']
+    paths: ['docs/**', '.github/workflows/pages.yml', 'public_research.py', 'advanced.py', 'research.py', 'market_history.py', 'requirements-research.txt', 'tests/live_browser.py', 'tests/browser_smoke.py', 'tests/accessibility_audit.py', 'scripts/**', 'verify_live.py']
   workflow_dispatch:
   schedule:
     - cron: "17 3 * * *"
@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -36,9 +36,15 @@ jobs:
         run: |
           python -m pip install playwright==1.57.0
           python -m playwright install --with-deps chromium
+      - name: Build self-hosted professional chart bundle
+        run: |
+          bash scripts/vendor-chart.sh
+          bash scripts/vendor-axe.sh
       - name: Pre-deployment browser acceptance
         env:
           QA_EVIDENCE_DIR: qa-evidence
+          QA_AXE_PATH: qa-tools/axe.min.js
+          REQUIRE_PRO_CHART: '1'
         run: python tests/browser_smoke.py
       - uses: actions/upload-artifact@v4
         if: always()
@@ -56,7 +62,7 @@ jobs:
             python public_research.py --coin "$coin" --output "docs/public-research-$coin.json"
           done
       - name: Stamp exact source revision
-        run: python -c 'import json, os; from pathlib import Path; Path("docs/release.json").write_text(json.dumps({"commit":os.environ["GITHUB_SHA"],"release":"2.0-alpha.3"}))'
+        run: python -c 'import json, os; from pathlib import Path; Path("docs/release.json").write_text(json.dumps({"commit":os.environ["GITHUB_SHA"],"release":"2.0-alpha.4"}))'
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -65,7 +71,7 @@ jobs:
         id: deployment
   external-smoke:
     needs: deploy
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 4
     permissions:
       contents: read
@@ -77,7 +83,7 @@ jobs:
       - run: python verify_live.py --website --expected-commit "$GITHUB_SHA"
   live-browser:
     needs: deploy
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     permissions:
       contents: read
