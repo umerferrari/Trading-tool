@@ -14,3 +14,10 @@ jobs:
       - run: python -m py_compile app.py
       - run: python -W error::ResourceWarning -m unittest -v test_quantlab
       - run: python -m py_compile quantlab.py test_quantlab.py
+      - run: python -W error::ResourceWarning -m unittest -v test_research
+      - run: python -m py_compile research.py test_research.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test docs/market.test.mjs
+      - run: node --check docs/ui.mjs
