@@ -56,7 +56,7 @@ jobs:
             python public_research.py --coin "$coin" --output "docs/public-research-$coin.json"
           done
       - name: Stamp exact source revision
-        run: python -c 'import json, os; from pathlib import Path; Path("docs/release.json").write_text(json.dumps({"commit":os.environ["GITHUB_SHA"],"release":"2.0-alpha.3"}))'
+        run: python -c 'import json, os; from pathlib import Path; Path("docs/release.json").write_text(json.dumps({"commit":os.environ["GITHUB_SHA"],"release":"2.0-alpha.4"}))'
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
