@@ -48,6 +48,16 @@ def fixture(ws):
     ws.on_message(receive)
 
 
+def wait_dom(page, expression, timeout=30000):
+    """Poll a direct browser evaluation; retain the page's strict CSP."""
+    end = time.monotonic() + timeout / 1000
+    while time.monotonic() < end:
+        if page.evaluate("() => (" + expression + ")"):
+            return
+        page.wait_for_timeout(100)
+    raise AssertionError("DOM condition timed out: " + expression)
+
+
 def main():
     proc = subprocess.Popen([sys.executable, '-m', 'http.server', '8871', '--bind', '127.0.0.1',
                              '--directory', str(ROOT/'docs')])
@@ -78,9 +88,9 @@ def main():
             page.route_web_socket('wss://api.hyperliquid.xyz/ws', route)
             page.route('https://api.hyperliquid.xyz/info', lambda r: r.fulfill(status=503, headers={'access-control-allow-origin':'*'}, body='unavailable fixture'))
             page.goto('http://127.0.0.1:8871/')
-            page.wait_for_function("document.querySelector('#status').textContent.includes('LIVE MIDS / BOOK LIVE')")
-            page.wait_for_function("[...document.querySelectorAll('#quality tr')].filter(r=>r.textContent.includes('READY')).length===5")
-            page.wait_for_function("document.querySelector('#q-mark').textContent==='100.25' && document.querySelector('#q-last').textContent==='100'")
+            wait_dom(page, "document.querySelector('#status').textContent.includes('LIVE MIDS / BOOK LIVE')")
+            wait_dom(page, "[...document.querySelectorAll('#quality tr')].filter(r=>r.textContent.includes('READY')).length===5")
+            wait_dom(page, "document.querySelector('#q-mark').textContent==='100.25' && document.querySelector('#q-last').textContent==='100'")
             assert page.locator('#price').inner_text()=='100'
             assert page.locator('#watchlist tr').count()==5
             if evidence:
@@ -90,7 +100,7 @@ def main():
             page.locator('#watchlist button[data-coin=BTC]').click()
             page.locator('#watchlist-sort').select_option('spread')
             page.locator('#chart-period').select_option('5')
-            page.wait_for_function("document.querySelector('#chart-detail').textContent.includes('BTC ·')")
+            wait_dom(page, "document.querySelector('#chart-detail').textContent.includes('BTC ·')")
             page.locator('#chart-in').click()
             page.locator('#chart-reset').click()
             page.locator('#chart-period').select_option('1')
@@ -102,7 +112,7 @@ def main():
             assert journal_dl.value.suggested_filename=='ferrari-opportunity-journal.json'
             exported=json.loads(Path(journal_dl.value.path()).read_text())
             assert isinstance(exported['runs'],list) and 'outcomes' in exported['runs'][0]
-            page.wait_for_function("!document.querySelector('#journal-storage').textContent.includes('Opening')")
+            wait_dom(page, "!document.querySelector('#journal-storage').textContent.includes('Opening')")
             page.locator('#opportunity-panel details summary').click()
 
             page.locator('#price-type').select_option('mark')
@@ -115,10 +125,10 @@ def main():
             assert page.locator('#market-panel').is_hidden() and page.locator('#paper-panel').is_visible()
             page.locator('[data-workspace=overview]').click()
             assert 'HYPERLIQUID%3ABTCUSDC.P' in page.locator('#tv-symbol').get_attribute('href')
-            page.wait_for_function("document.querySelector('#corr tr td:nth-child(2)').textContent==='1'")
+            wait_dom(page, "document.querySelector('#corr tr td:nth-child(2)').textContent==='1'")
             page.locator('[data-workspace=analytics]').click()
             page.locator('#notional').select_option('50000')
-            page.wait_for_function("document.querySelector('#liquidity').textContent.includes('100%')")
+            wait_dom(page, "document.querySelector('#liquidity').textContent.includes('100%')")
             with page.expect_download() as dl:
                 page.locator('#export').click()
             assert dl.value.suggested_filename == 'ferrari-quant-research.json'
@@ -127,20 +137,20 @@ def main():
             page.locator('[data-workspace=research]').click()
             page.route('**/public-research-ETH.json', lambda r: r.fulfill(json={'schema':1,'status':'unavailable','market':'ETH','collected_at_ms':int(time.time()*1000)}))
             page.locator('#public-coin').select_option('ETH')
-            page.wait_for_function("document.querySelector('#public-status').textContent.includes('UNAVAILABLE')")
+            wait_dom(page, "document.querySelector('#public-status').textContent.includes('UNAVAILABLE')")
             if evidence:
                 page.screenshot(path=str(evidence/'research-desktop.png'), full_page=True)
             page.locator('#model-file').set_input_files({'name':'invalid.json','mimeType':'application/json','buffer':b'{}'})
-            page.wait_for_function("document.querySelector('#model-status').textContent.includes('Invalid report')")
+            wait_dom(page, "document.querySelector('#model-status').textContent.includes('Invalid report')")
             page.locator('#model-clear').click()
             assert page.locator('#model-status').inner_text() == 'No report loaded'
             page.locator('#inference-file').set_input_files({'name':'invalid.json','mimeType':'application/json','buffer':b'{}'})
-            page.wait_for_function("document.querySelector('#inference-status').textContent.includes('Invalid')")
+            wait_dom(page, "document.querySelector('#inference-status').textContent.includes('Invalid')")
             page.locator('#inference-clear').click()
             assert page.locator('#inference-status').inner_text()=='No snapshot loaded'
             page.locator('[data-workspace=paper]').click()
             page.locator('#paper-start').click()
-            page.wait_for_function("document.querySelector('#paper-status').textContent.includes('PAPER ACTIVE')")
+            wait_dom(page, "document.querySelector('#paper-status').textContent.includes('PAPER ACTIVE')")
             page.locator('#paper-pause').click()
             assert 'PAUSED' in page.locator('#paper-status').inner_text()
             with page.expect_download() as paper_dl:
@@ -150,16 +160,16 @@ def main():
             assert page.locator('#paper-start').is_disabled()
             page.reload()
             page.locator('[data-workspace=paper]').click()
-            page.wait_for_function("document.querySelector('#paper-status').textContent.includes('HALTED')")
+            wait_dom(page, "document.querySelector('#paper-status').textContent.includes('HALTED')")
             assert page.locator('#paper-start').is_disabled()
             second = page.context.new_page()
             second.route_web_socket('wss://api.hyperliquid.xyz/ws', fixture)
             second.route('https://api.hyperliquid.xyz/info', lambda r: r.fulfill(status=503, headers={'access-control-allow-origin':'*'}, body='unavailable fixture'))
             second.goto('http://127.0.0.1:8871/')
-            second.wait_for_function("document.querySelector('#paper-status').textContent.includes('locked by another tab')")
+            wait_dom(second, "document.querySelector('#paper-status').textContent.includes('locked by another tab')")
             assert second.locator('#paper-start').is_disabled()
             second.close()
-            page.wait_for_function("document.querySelector('#status').textContent.includes('LIVE MIDS / BOOK LIVE')")
+            wait_dom(page, "document.querySelector('#status').textContent.includes('LIVE MIDS / BOOK LIVE')")
             page.locator('[data-workspace=overview]').click()
             page.locator('#coin').select_option('ETH')
             assert 'ETH' in page.locator('#snapshot').inner_text()
@@ -170,10 +180,10 @@ def main():
                 stats=page.evaluate("({viewport:{width:innerWidth,height:innerHeight},longTaskMs:window.qaLongTasks||[],domNodes:document.querySelectorAll('*').length,navigation:performance.getEntriesByType('navigation').map(x=>({domContentLoaded:x.domContentLoadedEventEnd,load:x.loadEventEnd}))})")
                 (evidence/'fixture-performance.json').write_text(json.dumps(stats,indent=2))
             sockets[-1].close()
-            page.wait_for_function("document.querySelector('#status').textContent==='DISCONNECTED'")
+            wait_dom(page, "document.querySelector('#status').textContent==='DISCONNECTED'")
             assert page.locator('#export').is_disabled()
             page.locator('#reconnect').click()
-            page.wait_for_function("document.querySelector('#status').textContent.includes('LIVE MIDS / BOOK LIVE')")
+            wait_dom(page, "document.querySelector('#status').textContent.includes('LIVE MIDS / BOOK LIVE')")
             assert not errors, errors
             print('PASS: fixture data, analytics, export, mobile layout, disconnect, reconnect')
             browser.close()
