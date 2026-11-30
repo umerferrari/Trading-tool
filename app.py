@@ -55,7 +55,14 @@ class Desk:
         with self.lock:
             if set(prices)!=set(BASE) or any(not math.isfinite(v) or v<=0 for v in prices.values()):
                 raise ValueError('Invalid or incomplete feed')
-            self.prices=prices.copy(); self.last=time.time() if now is None else now; self.status='connected'
+            ts=time.time() if now is None else now
+            if not math.isfinite(ts) or ts<=0 or (self.last and ts<self.last):
+                self.enabled=False
+                raise ValueError('Invalid sample timestamp')
+            if self.last and ts-self.last>=15 and self.mode!='replay':
+                self.enabled=False
+                self.log('RISK','Feed gap: entries paused until manually resumed')
+            self.prices=prices.copy(); self.last=ts; self.status='connected'
             for s,v in prices.items(): self.history[s].append(v)
             for s,p in list(self.positions.items()):
                 move=p['side']*(prices[s]/p['entry']-1)
@@ -80,15 +87,15 @@ class Desk:
         with self.lock:
             if action=='pause': self.enabled=False; self.log('CONTROL','New entries paused; exits remain active')
             elif action=='halt': self.enabled=False; self.halted=True; self.log('RISK','Emergency latch; no new entries')
-            elif action=='start' and not self.halted and self.status=='connected' and time.time()-self.last<15:
+            elif action=='start' and not self.halted and self.status=='connected' and 0<=time.time()-self.last<15:
                 self.enabled=True; self.log('CONTROL','Paper entries enabled')
             else: return False
             return True
 
     def snapshot(self):
         with self.lock:
-            fresh=self.status=='connected' and time.time()-self.last<15
-            return {'mode':self.mode,'status':self.status if fresh else 'stale / '+self.status,'enabled':self.enabled,'halted':self.halted,
+            fresh=self.status=='connected' and 0<=time.time()-self.last<15
+            return {'mode':self.mode,'fresh':fresh,'status':self.status if fresh else 'stale / '+self.status,'enabled':self.enabled,'halted':self.halted,
                 'equity':self.equity(),'pnl':self.equity()-START,'drawdown':max(0,1-self.equity()/self.peak),
                 'prices':self.prices.copy(),'history':{s:list(h) for s,h in self.history.items()},'ranked':self.candidates(),
                 'positions':[{'symbol':s,**p,'mark':self.prices[s],'pnl':p['qty']*p['side']*(self.prices[s]-p['entry'])-p['fee']} for s,p in self.positions.items()],
@@ -106,13 +113,16 @@ class Desk:
 def serve(desk, port):
     class Handler(BaseHTTPRequestHandler):
         def reply(self, code, body, mime):
-            self.send_response(code); self.send_header('Content-Type',mime); self.send_header('Cache-Control','no-store'); self.end_headers(); self.wfile.write(body)
+            self.send_response(code); self.send_header('Content-Type',mime); self.send_header('Cache-Control','no-store'); self.send_header('X-Content-Type-Options','nosniff'); self.send_header('X-Frame-Options','DENY'); self.end_headers(); self.wfile.write(body)
+        def valid_host(self):
+            return self.headers.get('Host') in (f'127.0.0.1:{port}',f'localhost:{port}')
         def do_GET(self):
+            if not self.valid_host(): self.reply(403,b'Forbidden','text/plain'); return
             if self.path=='/': self.reply(200,Path(__file__).with_name('index.html').read_bytes(),'text/html; charset=utf-8')
             elif self.path=='/api/state': self.reply(200,json.dumps(desk.snapshot(),allow_nan=False).encode(),'application/json')
             else: self.reply(404,b'Not found','text/plain')
         def do_POST(self):
-            if self.headers.get('Origin') not in (None,f'http://127.0.0.1:{port}',f'http://localhost:{port}') or self.headers.get('X-Desk-Control')!='paper':
+            if not self.valid_host() or self.headers.get('Origin') not in (None,f'http://127.0.0.1:{port}',f'http://localhost:{port}') or self.headers.get('X-Desk-Control')!='paper':
                 self.reply(403,b'Forbidden','text/plain'); return
             ok=self.path.startswith('/api/control/') and desk.command(self.path.rsplit('/',1)[-1])
             self.reply(200 if ok else 409,json.dumps({'ok':ok}).encode(),'application/json')
