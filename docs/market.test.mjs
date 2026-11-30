@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {createMarket,ingest,metrics,isFresh,kalman,subscriptions} from './market.mjs';
 const now=1700000000000;
 const mid={channel:'allMids',data:{mids:{BTC:'100',ETH:'bad'}}};const book={channel:'l2Book',data:{coin:'BTC',time:now,levels:[[{px:'99',sz:'2'}],[{px:'101',sz:'1'}]]}};
-test('subscriptions are public only',()=>{assert.equal(subscriptions().length,16);assert.ok(subscriptions().every(x=>!x.user));});
+test('subscriptions are public only',()=>{assert.equal(subscriptions().length,21);assert.ok(subscriptions().every(x=>!x.user));});
 test('valid mids and stale rejection',()=>{let s=createMarket();assert.equal(ingest(s,mid,now),true);assert.equal(metrics(s,'BTC',now).price,100);assert.equal(metrics(s,'ETH',now).price,null);assert.equal(metrics(s,'BTC',now+20001).price,null);});
 test('book computes actual spread and imbalance',()=>{let s=createMarket();ingest(s,mid,now);ingest(s,book,now);let m=metrics(s,'BTC',now);assert.equal(m.spread,200);assert.ok(m.imbalance>0);assert.equal(metrics(s,'BTC',now+20001).spread,null);});
 test('crossed and future book rejected',()=>{let s=createMarket();assert.equal(ingest(s,{...book,data:{...book.data,levels:[[{px:102,sz:2}],[{px:101,sz:1}]]}},now),false);assert.equal(ingest(s,{...book,data:{...book.data,time:now+10000}},now),false);});
