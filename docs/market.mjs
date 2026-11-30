@@ -13,7 +13,8 @@ export function ingest(s,msg,now=Date.now()){
     s.contexts[d.coin]={mark:Number(d.ctx.markPx),oracle:Number(d.ctx.oraclePx),at:now};return true;
   }
   if(msg.channel==='l2Book' && COINS.includes(d?.coin) && validTime(Number(d.time),now) && Array.isArray(d.levels) && d.levels.length===2){
-    const sides=d.levels.map(side=>Array.isArray(side)?side.filter(x=>x&&positive(x.px)&&positive(x.sz)).map(x=>({px:Number(x.px),sz:Number(x.sz)})):[]);
+    if(d.levels.some(side=>!Array.isArray(side)||!side.length||side.some(x=>!x||!positive(x.px)||!positive(x.sz))))return false;
+    const sides=d.levels.map(side=>side.map(x=>({px:Number(x.px),sz:Number(x.sz)}))); 
     if(!sides[0].length||!sides[1].length||sides.some((side,i)=>side.some((x,j)=>j>0&&(i===0?x.px>=side[j-1].px:x.px<=side[j-1].px))))return false;
     if(sides.some(side=>side.some(x=>!Number.isFinite(x.px*x.sz))))return false;
     const bid=sides[0][0].px,ask=sides[1][0].px;if(bid>=ask || Number(d.time)<(s.books[d.coin]?.at||0))return false;
@@ -24,8 +25,8 @@ export function ingest(s,msg,now=Date.now()){
       let a=s.candles[c.s]||[];const row={t:Number(c.t),o:Number(c.o),h:Number(c.h),l:Number(c.l),c:Number(c.c),v:Number(c.v)};a=a.filter(x=>x.t!==row.t);a.push(row);a.sort((a,b)=>a.t-b.t);s.candles[c.s]=a.slice(-180);changed=true;}return changed;
   }
   if(msg.channel==='trades' && Array.isArray(d)){
-    let changed=false;for(const t of d){if(!COINS.includes(t?.coin)||!['B','A'].includes(t.side)||!positive(t.px)||!positive(t.sz)||!Number.isFinite(Number(t.px)*Number(t.sz))||!validTime(Number(t.time),now)||t.tid==null)continue;
-      const a=s.trades[t.coin]||[];if(a.some(x=>x.id===String(t.tid)))continue;a.push({id:String(t.tid),t:Number(t.time),side:t.side,px:Number(t.px),sz:Number(t.sz)});a.sort((a,b)=>a.t-b.t);s.trades[t.coin]=a.slice(-500);changed=true;}return changed;
+    let changed=false;for(const t of d){if(!COINS.includes(t?.coin)||!['B','A'].includes(t.side)||!positive(t.px)||!positive(t.sz)||!Number.isFinite(Number(t.px)*Number(t.sz))||!validTime(Number(t.time),now)||!Number.isSafeInteger(t.tid)||t.tid<0)continue;
+      const a=s.trades[t.coin]||[], id=String(t.tid),time=Number(t.time);if(a.some(x=>x.id===id&&x.t===time))continue;a.push({id,t:time,side:t.side,px:Number(t.px),sz:Number(t.sz),received:now});a.sort((a,b)=>a.t-b.t);s.trades[t.coin]=a.slice(-2000);changed=true;}return changed;
   }return false;
 }
 export const isFresh=(at,now=Date.now())=>Number.isFinite(at)&&at>0&&now-at<=FRESH_MS&&at<=now+5000;
@@ -46,5 +47,6 @@ export function priceQuotes(s,coin,now=Date.now(),connected=true){
  const m=s.mids[coin],b=s.books[coin],ctx=s.contexts[coin];
  const t=(s.trades[coin]||[]).filter(x=>x.t<=now).at(-1);
  const quote=(v,at)=>connected&&isFresh(at,now)&&Number.isFinite(v)&&v>0?{value:v,at}:null;
- return {last:quote(t?.px,t?.t),mid:quote(m?.price,m?.at),bid:quote(b?.bid,b?.at),ask:quote(b?.ask,b?.at),mark:quote(ctx?.mark,ctx?.at),oracle:quote(ctx?.oracle,ctx?.at)};
+ const last=quote(t?.px,t?.t);if(last){last.ambiguous=(s.trades[coin]||[]).some(x=>x.t===t.t&&x.px!==t.px);last.received=t.received??null;}
+ return {last,mid:quote(m?.price,m?.at),bid:quote(b?.bid,b?.at),ask:quote(b?.ask,b?.at),mark:quote(ctx?.mark,ctx?.at),oracle:quote(ctx?.oracle,ctx?.at)};
 }
