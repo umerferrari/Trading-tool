@@ -1,0 +1,8 @@
+[Unit]
+Description=Daily candidate-only research (no execution or promotion)
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=300
+[Install]
+WantedBy=timers.target
