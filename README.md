@@ -49,7 +49,6 @@ Local run: `python -m http.server 8080 --bind 127.0.0.1 --directory docs`, then 
 
 Free public GitHub Pages deployment: in repository Settings > Pages, set Source to GitHub Actions, then run the `public-market-pages` workflow. Expected project URL after successful deployment: https://umerferrari.github.io/Trading-tool/. GitHub Pages only serves static files; do not expose the local Python server. Verify a successful workflow and live data status before treating the website as deployed. No real-money functionality, trained AI models, or profitable edge is claimed.
 
-
 ## v0.4 offline model research
 
 Run the dependency-free, regularized logistic-regression baseline against a recorded database or a CSV with `timestamp,price` columns (one market, ascending epoch timestamps, preferably equally spaced samples).
