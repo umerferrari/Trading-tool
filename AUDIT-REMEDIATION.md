@@ -1,4 +1,4 @@
-# Ferrari Quant Desk 2.0-alpha.2 — audit remediation register
+# Ferrari Quant Desk 2.0-alpha.3 — audit remediation register
 
 Baseline: ae3b38011d95b8ba9c09635e2e7e581f83c2e485. This is an incremental remediation candidate, not production acceptance. `Implemented` means source changed and applicable local tests pass; it does not imply real-world validation. `Partial` means some work done, further checks or features remain. `Open` means outstanding. External blockers are not waived. No real-money execution introduced.
 
@@ -6,9 +6,9 @@ Official references: [Hyperliquid subscriptions](https://hyperliquid.gitbook.io/
 
 | ID | Status | Evidence / remaining gate |
 |---|---|---|
-| MD-01 | Partial | feed-integrity.mjs compares REST/WS by trade key; independent timestamp-aligned TradingView comparison remains |
+| MD-01 | Partial | REST/WS matched trade identities; conflicts now latch an integrity fault and block paper entries. Independent timestamp-aligned TradingView comparison remains. |
 | MD-02 | Partial | requestAnimationFrame coalesces quote updates; end-to-end latency not measured |
-| MD-03 | Partial | ambiguous same-block prices flagged; authoritative within-block ordering not established |
+| MD-03 | Partial | Same-block conflicting prices display a range and no single last price; conflicting identity latches a fault. Authoritative within-block ordering remains unknown. |
 | MD-04 | Implemented | composite trade dedupe key; fixture regression |
 | MD-05 | Partial | 120 closed candles per market REST initialization; real network/CORS acceptance pending |
 | MD-06 | Implemented | preserve candle history on reconnect and merge backfill, clear live quotes |
@@ -27,7 +27,7 @@ Official references: [Hyperliquid subscriptions](https://hyperliquid.gitbook.io/
 | UX-09 | Implemented | sortable five-market watchlist with market selection; local source and fixture test coverage; browser verification pending |
 | UX-10 | Open | configurable layouts |
 | UX-11 | Partial | refined common CSS; full design system missing |
-| UX-12 | Open | structured model report visualization |
+| UX-12 | Partial | Scheduled research now uses structured cards; all research workspaces still require visual acceptance. |
 | CH-01 | Open | mature chart package installation blocked by npm DNS; custom canvas retained |
 | CH-02 | Implemented | price and UTC time axes |
 | CH-03 | Implemented | gap-aware crosshair and OHLC/volume detail, source plus fixture controls; browser verification pending |
@@ -50,15 +50,15 @@ Official references: [Hyperliquid subscriptions](https://hyperliquid.gitbook.io/
 | TR-10 | Partial | explicit portfolio rejection reasons; comprehensive feature explainability pending |
 | PF-01 | Implemented | incremental table cells in ui.mjs and paper-view.mjs |
 | PF-02 | Partial | hidden canvas redraws skipped, candle update key; full optimization pending |
-| PF-03 | Partial | paper tick separate timer; analytics throttled, worker separation pending |
+| PF-03 | Implemented | Paper tick and analytics are separated; bounded Web Worker request queue and fallback; local regression tests pass. |
 | PF-04 | Open | incremental rolling trade aggregation |
 | PF-05 | Partial | skip inactive empty portfolio transactions and unchanged checkpoint writes; clone/serialize active state still occurs |
 | PF-06 | Open | async persistence migration |
-| PF-07 | Open | measured performance budgets |
-| PF-08 | Open | Web Worker analytics |
+| PF-07 | Partial | Browser fixture captures navigation and long-task timings; no observed benchmark or acceptance budget yet. |
+| PF-08 | Implemented | Web Worker analytics with bounded coalescing, stale-result invalidation, timeout and fallback; four focused local tests. |
 | BE-01 | Open | always-on host not provisioned |
 | BE-02 | Open | continuous backend-to-browser inference integration |
-| BE-03 | Open | scheduled reports remain BTC only |
+| BE-03 | Implemented | Scheduled report generation and UI selector cover BTC, ETH, SOL, HYPE and AVAX; remote generation and browser acceptance pending. |
 | BE-04 | Open | unified backend and frontend state |
 | BE-05 | Open | browser still must run for paper simulation |
 | BE-06 | Open | sustained prospective real-market validation |
@@ -68,12 +68,12 @@ Official references: [Hyperliquid subscriptions](https://hyperliquid.gitbook.io/
 | BE-10 | Open | disaster recovery acceptance |
 | QA-01 | Open | actual public release not verified |
 | QA-02 | Partial | live browser test now requires matched exchange trades and history; actual run pending |
-| QA-03 | Open | screenshot regression suite |
+| QA-03 | Partial | Predeploy fixture collects desktop/mobile screenshots as CI artifacts; no screenshot baseline comparison or completed visual audit yet. |
 | QA-04 | Open | accessibility audit |
 | QA-05 | Open | prolonged live soak |
 | QA-06 | Implemented | fixture browser test gate before Pages publication; run result pending |
 | QA-07 | Implemented | release.json commit stamp and expected commit verification in external smoke; run result pending |
-| QA-08 | Open | measured browser profiling |
+| QA-08 | Partial | Predeploy fixture captures navigation, DOM-node count and long tasks; runtime profiling remains unverified. |
 
 ## Verification
 
@@ -82,3 +82,14 @@ Local: 75 Python + 60 Node tests passed (135 total), Python and JS compilation. 
 ## Alpha 2 verification
 
 Local 75 Python + 68 JavaScript = 143 passing tests. New unit cases verify OHLCV aggregation, incomplete bucket rejection, retained time windows, gap-aware hover, latency filtering, setup lifecycle and expiry. Browser smoke and deployed-site test scripts include new chart and watchlist controls. Bundled Playwright Chromium is unavailable; system Chromium launched but navigation to loopback failed with ERR_BLOCKED_BY_ADMINISTRATOR. npm registry DNS still fails EAI_AGAIN; retained custom canvas is not Lightweight Charts. Public website and exchange REST DNS requests still fail. No external acceptance, real TradingView parity, independently validated strategy edge, continuous hosting or independent audit established.
+
+## Alpha 3 verification
+
+Scope: integrity failure handling, worker-based analytics, five-market historical research, and QA evidence tooling. Audit implementation totals: 20 implemented, 25 partial, 23 open (68). These are source-level remediation statuses, not independent acceptance scores.
+
+- Local regression: **76 Python and 75 Node tests passed (151 total)**. Python compilation and all `.mjs` syntax checks passed. Standalone Python self-test passed.
+- Conflicting duplicate identities suppress the last-trade quote and block new paper positions. REST/WS mismatch latches the same fault; reconnect clears current feed state. Same-block different prices show a range, not a claimed last trade. No exchange or TradingView equality claim.
+- Analytics worker supports latest-only coalescing, invalidation, bounded timeout, and synchronous fallback. Unit tests cover queue, failure, disconnection, and parity. Browser performance improvement is not measured.
+- Public research workflow emits separate per-market files with independent unavailable states; UI validates market provenance, cancels superseded requests, and presents historical metrics. It is not continuous inference or a trading signal.
+- Live endpoint checks (`python verify_live.py --website --expected-commit 17e5699550b1b5933f83cf7c3ddf485a68154c6e`) failed for public mids, closed candles, and website with DNS resolution error. Local browser fixture could not launch because Playwright Chromium headless shell is missing. Package registry check timed out.
+- Browser evidence and per-market research workflow are source changes only until remote CI executes. Deployment, actual feed accuracy, latency budgets, visual acceptance, and sustained real-market validation are NOT confirmed. No hosting provision, wallet access, or live orders.
