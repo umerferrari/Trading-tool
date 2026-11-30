@@ -47,6 +47,11 @@ def main():
         assert paper_dl.value.suggested_filename == 'ferrari-paper-session.json'
         page.locator('#paper-halt').click()
         assert page.locator('#paper-start').is_disabled()
+        page.reload()
+        page.wait_for_function("document.querySelector('#paper-status').textContent.includes('HALTED')")
+        assert page.locator('#paper-start').is_disabled()
+        page.locator('#public-refresh').click()
+        page.wait_for_function("/HISTORICAL|UNAVAILABLE/.test(document.querySelector('#public-status').textContent)")
         page.set_viewport_size({'width':390,'height':844})
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'Mobile horizontal overflow'
         page.locator('#reconnect').click()
