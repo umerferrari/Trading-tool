@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {parseInference,inferenceStatus} from './inference.mjs';
+const x={market:'BTC',interval:'1m',closed_at_ms:1800000000000,target_close_ms:1800000060000,generated_at_ms:1800000001000,probability_up:.6,raw_xgboost:.7,raw_lightgbm:.5,disagreement:.2,research_gates_passed:false,data_sha256:'a'.repeat(64)};
+test('snapshot expires at target',()=>{const a=parseInference(JSON.stringify(x));assert.match(inferenceStatus(a,x.generated_at_ms),/IMPORTED/);assert.match(inferenceStatus(a,x.target_close_ms),/EXPIRED/);assert.match(inferenceStatus(a,x.generated_at_ms-1),/CLOCK/);});
+test('reject invalid target, probability, hash and disagreement',()=>{for(const patch of [{target_close_ms:x.target_close_ms+1},{probability_up:1.1},{data_sha256:'bad'},{disagreement:.9},{generated_at_ms:x.target_close_ms}])assert.throws(()=>parseInference(JSON.stringify({...x,...patch})));});
