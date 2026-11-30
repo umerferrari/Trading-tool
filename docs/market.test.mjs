@@ -1,0 +1,11 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {createMarket,ingest,metrics,isFresh,kalman,subscriptions} from './market.mjs';
+const now=1700000000000;
+const mid={channel:'allMids',data:{mids:{BTC:'100',ETH:'bad'}}};const book={channel:'l2Book',data:{coin:'BTC',time:now,levels:[[{px:'99',sz:'2'}],[{px:'101',sz:'1'}]]}};
+test('subscriptions are public only',()=>{assert.equal(subscriptions().length,16);assert.ok(subscriptions().every(x=>!x.user));});
+test('valid mids and stale rejection',()=>{let s=createMarket();assert.equal(ingest(s,mid,now),true);assert.equal(metrics(s,'BTC',now).price,100);assert.equal(metrics(s,'ETH',now).price,null);assert.equal(metrics(s,'BTC',now+20001).price,null);});
+test('book computes actual spread and imbalance',()=>{let s=createMarket();ingest(s,mid,now);ingest(s,book,now);let m=metrics(s,'BTC',now);assert.equal(m.spread,200);assert.ok(m.imbalance>0);assert.equal(metrics(s,'BTC',now+20001).spread,null);});
+test('crossed and future book rejected',()=>{let s=createMarket();assert.equal(ingest(s,{...book,data:{...book.data,levels:[[{px:102,sz:2}],[{px:101,sz:1}]]}},now),false);assert.equal(ingest(s,{...book,data:{...book.data,time:now+10000}},now),false);});
+test('trade duplicates and old trade exclusion',()=>{let s=createMarket();let t={channel:'trades',data:[{coin:'BTC',time:now,tid:7,side:'B',px:'100',sz:'2'}]};ingest(s,t,now);ingest(s,t,now);assert.equal(metrics(s,'BTC',now).buy,200);assert.equal(metrics(s,'BTC',now).count,1);assert.equal(metrics(s,'BTC',now+61000).count,0);});
+test('candle revisions replace rather than duplicate',()=>{let s=createMarket();let x={s:'BTC',i:'1m',t:now-60000,o:'100',h:'102',l:'99',c:'101',v:'3'};assert.equal(ingest(s,{channel:'candle',data:x},now),true);ingest(s,{channel:'candle',data:{...x,c:'102'}},now);assert.equal(s.candles.BTC.length,1);assert.equal(s.candles.BTC[0].c,102);});
+test('reject malformed messages',()=>{let s=createMarket();for(const x of [null,{}, {channel:'candle',data:null},{channel:'trades',data:[null]}])assert.equal(ingest(s,x,now),false);});
+test('Kalman causal constant series',()=>{assert.ok(kalman([100,100,100]).every(x=>Math.abs(x-100)<1e-9));assert.deepEqual(kalman([100,101]),kalman([100,101,90]).slice(0,2));assert.equal(isFresh(0,now),false);});
