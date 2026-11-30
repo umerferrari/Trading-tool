@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test docs/market.test.mjs
+      - run: node --test docs/*.test.mjs
       - run: node --check docs/ui.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
@@ -30,3 +30,15 @@ jobs:
           path: docs
       - uses: actions/deploy-pages@v4
         id: deployment
+  external-smoke:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python verify_live.py --website
