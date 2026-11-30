@@ -35,4 +35,18 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install playwright==1.57.0
       - run: python -m playwright install --with-deps chromium
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: bash scripts/vendor-chart.sh
       - run: python tests/browser_smoke.py
+        env:
+          REQUIRE_PRO_CHART: '1'
+          QA_EVIDENCE_DIR: qa-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-fixture-evidence
+          path: qa-evidence
+          if-no-files-found: warn
+          retention-days: 14
