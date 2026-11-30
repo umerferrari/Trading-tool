@@ -1,4 +1,4 @@
-# Ferrari Quant Desk 2.0-alpha.3 — audit remediation register
+# Ferrari Quant Desk 2.0-alpha.4 — audit remediation register
 
 Baseline: ae3b38011d95b8ba9c09635e2e7e581f83c2e485. This is an incremental remediation candidate, not production acceptance. `Implemented` means source changed and applicable local tests pass; it does not imply real-world validation. `Partial` means some work done, further checks or features remain. `Open` means outstanding. External blockers are not waived. No real-money execution introduced.
 
@@ -41,8 +41,8 @@ Official references: [Hyperliquid subscriptions](https://hyperliquid.gitbook.io/
 | TR-01 | Open | scanner heuristic, not ML |
 | TR-02 | Open | short strategy not implemented |
 | TR-03 | Implemented | eligibility includes paused/halt, global feed, positions, candle, cash and loss gates |
-| TR-04 | Partial | bounded session observation journal detects, transitions and expires setups; export supported; persistent ledger pending |
-| TR-05 | Partial | session lifecycle export only; no historical outcome scoring or profit claim |
+| TR-04 | Partial | Async IndexedDB archive stores up to 20 page runs and 250 transitions per run; browser persistence/restore acceptance and cross-run active setup recovery remain. |
+| TR-05 | Partial | Observed five-complete-minute forward close relative to detection quote, gaps unresolved; local tests passed. Not a fill, cost-adjusted outcome, stop/target result or verified edge. Browser acceptance pending. |
 | TR-06 | Open | fixed stop/target remains |
 | TR-07 | Open | volatility-adjusted strategy |
 | TR-08 | Open | multi-timeframe confirmation |
@@ -64,8 +64,8 @@ Official references: [Hyperliquid subscriptions](https://hyperliquid.gitbook.io/
 | BE-06 | Open | sustained prospective real-market validation |
 | BE-07 | Open | independent security audit |
 | BE-08 | Open | authorized actual testnet execution |
-| BE-09 | Open | operational uptime monitor |
-| BE-10 | Open | disaster recovery acceptance |
+| BE-09 | Partial | Local worker heartbeat age and unavailable-state health CLI, tests pass; no hosted monitor or uptime measurements. |
+| BE-10 | Partial | SQLite online backup and checksum-verified restore to new file, local WAL fixture tests pass; candidate artifacts and host recovery drill remain. |
 | QA-01 | Open | actual public release not verified |
 | QA-02 | Partial | live browser test now requires matched exchange trades and history; actual run pending |
 | QA-03 | Partial | Predeploy fixture collects desktop/mobile screenshots as CI artifacts; no screenshot baseline comparison or completed visual audit yet. |
@@ -93,3 +93,11 @@ Scope: integrity failure handling, worker-based analytics, five-market historica
 - Public research workflow emits separate per-market files with independent unavailable states; UI validates market provenance, cancels superseded requests, and presents historical metrics. It is not continuous inference or a trading signal.
 - Live endpoint checks (`python verify_live.py --website --expected-commit 17e5699550b1b5933f83cf7c3ddf485a68154c6e`) failed for public mids, closed candles, and website with DNS resolution error. Local browser fixture could not launch because Playwright Chromium headless shell is missing. Package registry check timed out.
 - Browser evidence and per-market research workflow are source changes only until remote CI executes. Deployment, actual feed accuracy, latency budgets, visual acceptance, and sustained real-market validation are NOT confirmed. No hosting provision, wallet access, or live orders.
+
+## Alpha 4 verification
+
+- Source-level totals: 20 implemented, 27 partial, 21 open (68). No external gate closed.
+- 79 Python + 80 Node tests passed (159 total); compilation and JS syntax passed. New tests cover prospective observation boundaries, missing/duplicate candle rejection, journal event deduplication, worker heartbeat, SQLite online backup/restore and per-fill risk recheck.
+- Async IndexedDB archive preserves retained runs independently of paper storage; export includes current and previous retained runs. Browser storage eviction, write errors, bounded retention, and loss of unresolved observations across reload remain limitations. The observation calculation is descriptive, not a realized or simulated trading return.
+- Operations commands: `python operations.py health data/continuous/status.json`, `python operations.py backup data/continuous/ledger.sqlite3 backups/ledger.sqlite3`, `python operations.py restore backups/ledger.sqlite3 recovered/ledger.sqlite3 --sha256 <backup checksum>`. Create destination directories first. Restore to a new path, never overwrite a running database. Candidate model files and configuration need separate protected backups and verification.
+- Live REST/website requests failed with temporary DNS resolution errors; Playwright browser acceptance blocked by missing Chromium headless executable. Remote deployment, actual price reconciliation, independent audit, always-on backend and real testnet acceptance are not verified.
