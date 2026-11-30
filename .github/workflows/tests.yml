@@ -39,10 +39,12 @@ jobs:
         with:
           node-version: '22'
       - run: bash scripts/vendor-chart.sh
+      - run: bash scripts/vendor-axe.sh
       - run: python tests/browser_smoke.py
         env:
           REQUIRE_PRO_CHART: '1'
           QA_EVIDENCE_DIR: qa-evidence
+          QA_AXE_PATH: qa-tools/axe.min.js
       - uses: actions/upload-artifact@v4
         if: always()
         with:
