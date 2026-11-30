@@ -26,6 +26,8 @@ def fixture(ws):
         elif kind == 'l2Book':
             payload = {'coin': coin, 'time': now, 'levels': [
                 [{'px': '99', 'sz': '1000'}], [{'px': '101', 'sz': '1000'}]]}
+        elif kind == 'activeAssetCtx':
+            payload = {'coin': coin, 'ctx': {'markPx': '100.25', 'oraclePx': '100.50'}}
         elif kind == 'candle':
             payload = [{'s': coin, 'i': '1m', 't': minute-(22-i)*60000,
                         'o': 100+i, 'h': 103+i, 'l': 99+i, 'c': 101+i+(i % 2), 'v': 3}
@@ -66,6 +68,14 @@ def main():
             page.goto('http://127.0.0.1:8871/')
             page.wait_for_function("document.querySelector('#status').textContent.includes('LIVE MIDS / BOOK LIVE')")
             page.wait_for_function("[...document.querySelectorAll('#quality tr')].filter(r=>r.textContent.includes('READY')).length===5")
+            page.wait_for_function("document.querySelector('#q-mark').textContent==='100.25' && document.querySelector('#q-last').textContent==='100'")
+            assert page.locator('#price').inner_text()=='100'
+            page.locator('#price-type').select_option('mark')
+            assert page.locator('#price').inner_text()=='100.25'
+            page.locator('#price-type').select_option('last')
+            assert page.locator('#opportunities tr').count()==5
+            assert 'WAIT' in page.locator('#opportunities').inner_text()
+            assert 'HYPERLIQUID%3ABTCUSDC.P' in page.locator('#tv-symbol').get_attribute('href')
             page.wait_for_function("document.querySelector('#corr tr td:nth-child(2)').textContent==='1'")
             page.locator('#notional').select_option('50000')
             assert '100%' in page.locator('#liquidity').inner_text()
