@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: MIT
+import {continuousStatus} from './continuous-status.mjs';
+const status=document.getElementById('continuous-status'),detail=document.getElementById('continuous-detail'),refresh=document.getElementById('continuous-refresh');
+let snapshot=null,busy=false;
+function render(){const x=continuousStatus(snapshot);status.textContent=x.status;detail.textContent=x.market?x.market+' / '+x.interval+' · '+(x.probability===null?'No current probability':'Candidate probability up '+(x.probability*100).toFixed(2)+'%')+' · Resolved '+(x.resolved??'—')+' · Long observations '+(x.long??'—')+' · Short observations '+(x.short??'—'):'';}
+async function poll(){if(busy)return;busy=true;const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5000);try{const r=await fetch('continuous-status.json',{cache:'no-store',signal:controller.signal});if(!r.ok)throw Error();const text=await r.text();if(text.length>65536)throw Error();snapshot=JSON.parse(text);}catch{snapshot=null;}finally{busy=false;clearTimeout(timer);render();}}
+refresh.addEventListener('click',poll);
+if(['localhost','127.0.0.1'].includes(location.hostname)){poll();setInterval(poll,15000);}
+else render();
+setInterval(render,1000);
