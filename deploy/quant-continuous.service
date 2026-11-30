@@ -1,0 +1,14 @@
+[Unit]
+Description=Ferrari Quant continuous public-candle shadow research (no execution)
+After=network-online.target
+[Service]
+Type=simple
+WorkingDirectory=%h/Trading-tool
+ExecStart=%h/Trading-tool/.venv/bin/python continuous.py --root data/continuous --coin BTC --interval 5m
+Restart=on-failure
+RestartSec=20
+NoNewPrivileges=true
+UMask=0077
+Environment=OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+[Install]
+WantedBy=default.target
