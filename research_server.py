@@ -4,6 +4,7 @@ Never bind publicly. Serve via a separately reviewed authenticated gateway if ne
 import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import math
 from pathlib import Path
 import re
 import time
@@ -21,8 +22,17 @@ def status_payload(path, now=None):
             return unavailable
         if x.get('market') not in ('BTC','ETH','SOL','HYPE','AVAX') or x.get('interval') not in ('1m','5m','15m','1h','4h','1d') or not re.fullmatch('[0-9a-f]{64}',x.get('model_id','')):
             return unavailable
-        # Only public research fields, never files, wallets, error text or local paths.
-        return {k:x.get(k) for k in ('schema','status','checked_at_ms','market','interval','model_id','inference','validation')}
+        # Project fixed public scalar fields only, including nested values.
+        numeric=lambda v: v if type(v) in (int,float) and math.isfinite(v) else None
+        count=lambda v: v if type(v) is int and v>=0 else None
+        raw_i=x.get('inference')
+        i={k:numeric(raw_i.get(k)) for k in ('closed_at_ms','target_close_ms','generated_at_ms','probability_up')} if isinstance(raw_i,dict) else None
+        raw_v=x.get('validation')
+        raw_v=raw_v if isinstance(raw_v,dict) else {}
+        raw_d=raw_v.get('directional')
+        raw_d=raw_d if isinstance(raw_d,dict) else {}
+        v={'resolved':count(raw_v.get('resolved')),'directional':{side:{'trades':count(raw_d[side].get('trades')) if isinstance(raw_d.get(side),dict) else None} for side in ('long','short')}}
+        return {**{k:x[k] for k in ('schema','status','checked_at_ms','market','interval','model_id')},'inference':i,'validation':v}
     except (OSError,ValueError,TypeError,AttributeError):return unavailable
 
 def handler_for(docs, status_path):
