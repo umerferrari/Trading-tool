@@ -100,6 +100,9 @@ def main():
             with page.expect_download() as journal_dl:
                 page.locator('#journal-export').click()
             assert journal_dl.value.suggested_filename=='ferrari-opportunity-journal.json'
+            exported=json.loads(Path(journal_dl.value.path()).read_text())
+            assert isinstance(exported['runs'],list) and 'outcomes' in exported['runs'][0]
+            page.wait_for_function("!document.querySelector('#journal-storage').textContent.includes('Opening')")
             page.locator('#opportunity-panel details summary').click()
 
             page.locator('#price-type').select_option('mark')
