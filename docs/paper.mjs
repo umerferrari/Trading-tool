@@ -15,7 +15,7 @@ export function paperSnapshot(p,s,now,connected){
  return {cash:p.cash,equity:stale?null:equity,exposure:stale?null:exposure,positions,closed:p.closed,events:p.events,status:p.status,enabled:p.enabled,halted:p.halted,stale,realized:p.closed.reduce((a,x)=>a+x.pnl,0)};
 }
 export function controlPaper(p,action,now=Date.now()){
- if(action==='halt'){p.halted=true;p.enabled=false;p.status='HALTED · reload to start new session';}
+ if(action==='halt'){p.halted=true;p.enabled=false;p.status='HALTED · new entries locked';}
  else if(action==='pause'){p.enabled=false;p.status=p.halted?'HALTED':'PAUSED';}
  else if(action==='start'&&!p.halted&&!p.enabled){p.enabled=true;p.status='PAPER / awaiting fresh feed';}
  else return false;event(p,p.status,now);return true;
@@ -27,6 +27,7 @@ export function paperTick(p,s,now,connected){
  for(const [coin,v] of Object.entries(p.positions)){const b=s.books[coin];if(!connected||!isFresh(b?.at,now)||!isFresh(s.mids[coin]?.at,now))continue;const q=quoteFill(b.bids,v.quantity);if(!q)continue;const proceeds=q.total-q.fee;const r=proceeds/v.cost-1;
   if(p.halted||r<=-.01||r>=.02||now-v.opened>=300000){p.cash+=proceeds;delete p.positions[coin];p.closed.push({id:v.id,coin,entry:v.entry,exit:q.avg,pnl:proceeds-v.cost,time:now});event(p,`PAPER exit ${coin}`,now);}}
  let snap=paperSnapshot(p,s,now,connected);if(snap.equity!==null){p.peak=Math.max(p.peak,snap.equity);if(snap.equity<=INITIAL*.98||snap.equity<=p.peak*.98){if(!p.halted)controlPaper(p,'halt',now);}}
+ if(p.closed.length>=9990&&!p.halted)controlPaper(p,'halt',now);
  if(!healthy||!p.enabled||p.halted||snap.equity===null)return paperSnapshot(p,s,now,connected);
  p.status='PAPER ACTIVE · no real orders';
  // Illustrative momentum screen, not a trained model or verified edge. Each market considered once per closed candle.
