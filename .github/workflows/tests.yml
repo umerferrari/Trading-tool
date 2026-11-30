@@ -12,3 +12,5 @@ jobs:
           python-version: '3.12'
       - run: python app.py --self-test
       - run: python -m py_compile app.py
+      - run: python -W error::ResourceWarning -m unittest -v test_quantlab
+      - run: python -m py_compile quantlab.py test_quantlab.py
