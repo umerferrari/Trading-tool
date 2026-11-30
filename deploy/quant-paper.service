@@ -1,0 +1,14 @@
+# Example user service: place in ~/.config/systemd/user after adjusting checkout path.
+[Unit]
+Description=Ferrari Quant local paper simulator (no real orders)
+After=network-online.target
+[Service]
+Type=simple
+WorkingDirectory=%h/Trading-tool
+ExecStart=/usr/bin/python3 quantlab.py --mode public
+Restart=on-failure
+RestartSec=15
+NoNewPrivileges=true
+UMask=0077
+[Install]
+WantedBy=default.target
