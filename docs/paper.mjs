@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: MIT
+// Browser-only, cash-funded simulation. No exchange orders, wallet or secrets.
+import {COINS,metrics,isFresh} from './market.mjs';
+export const INITIAL=10000, FEE=.0005;
+export function newPaper(){return {cash:INITIAL,positions:{},closed:[],last:{},enabled:false,halted:false,peak:INITIAL,status:'PAUSED',events:[],nextId:1};}
+function event(p,message,now){p.events.unshift({time:now,message});p.events=p.events.slice(0,100);}
+export function quoteFill(levels,quantity){
+ if(!Number.isFinite(quantity)||quantity<=0||!Array.isArray(levels))return null;
+ let remaining=quantity,total=0;for(const x of levels){if(!Number.isFinite(x.px)||x.px<=0||!Number.isFinite(x.sz)||x.sz<=0)return null;const take=Math.min(remaining,x.sz);total+=take*x.px;remaining-=take;if(remaining<=quantity*1e-10)break;}
+ return remaining<=quantity*1e-10&&Number.isFinite(total)?{total,avg:total/quantity,fee:total*FEE}:null;
+}
+export function paperSnapshot(p,s,now,connected){
+ let equity=p.cash,exposure=0,stale=false;const positions=[];
+ for(const [coin,v] of Object.entries(p.positions)){const b=s.books[coin];const q=connected&&isFresh(b?.at,now)&&isFresh(s.mids[coin]?.at,now)?quoteFill(b.bids,v.quantity):null;const mark=q?q.total-q.fee:null;if(mark===null)stale=true;else{equity+=mark;exposure+=mark;}positions.push({...v,coin,mark,pnl:mark===null?null:mark-v.cost});}
+ return {cash:p.cash,equity:stale?null:equity,exposure:stale?null:exposure,positions,closed:p.closed,events:p.events,status:p.status,enabled:p.enabled,halted:p.halted,stale,realized:p.closed.reduce((a,x)=>a+x.pnl,0)};
+}
+export function controlPaper(p,action,now=Date.now()){
+ if(action==='halt'){p.halted=true;p.enabled=false;p.status='HALTED · reload to start new session';}
+ else if(action==='pause'){p.enabled=false;p.status=p.halted?'HALTED':'PAUSED';}
+ else if(action==='start'&&!p.halted&&!p.enabled){p.enabled=true;p.status='PAPER / awaiting fresh feed';}
+ else return false;event(p,p.status,now);return true;
+}
+export function paperTick(p,s,now,connected){
+ const markets=COINS.map(coin=>metrics(s,coin,now));const healthy=connected&&markets.every(m=>m.valid&&Number.isFinite(m.spread));
+ if(!healthy&&p.enabled){p.enabled=false;p.status='PAUSED · incomplete feed; restart manually';event(p,p.status,now);}
+ // Existing simulated exits are evaluated whenever fresh depth is present, even while paused.
+ for(const [coin,v] of Object.entries(p.positions)){const b=s.books[coin];if(!connected||!isFresh(b?.at,now)||!isFresh(s.mids[coin]?.at,now))continue;const q=quoteFill(b.bids,v.quantity);if(!q)continue;const proceeds=q.total-q.fee;const r=proceeds/v.cost-1;
+  if(p.halted||r<=-.01||r>=.02||now-v.opened>=300000){p.cash+=proceeds;delete p.positions[coin];p.closed.push({id:v.id,coin,entry:v.entry,exit:q.avg,pnl:proceeds-v.cost,time:now});event(p,`PAPER exit ${coin}`,now);}}
+ let snap=paperSnapshot(p,s,now,connected);if(snap.equity!==null){p.peak=Math.max(p.peak,snap.equity);if(snap.equity<=INITIAL*.98||snap.equity<=p.peak*.98){if(!p.halted)controlPaper(p,'halt',now);}}
+ if(!healthy||!p.enabled||p.halted||snap.equity===null)return paperSnapshot(p,s,now,connected);
+ p.status='PAPER ACTIVE · no real orders';
+ // Illustrative momentum screen, not a trained model or verified edge. Each market considered once per closed candle.
+ for(const m of markets){const cs=(s.candles[m.coin]||[]).filter(c=>c.t+60000<=now);const t=cs.at(-1)?.t;if(!Number.isFinite(t)||t<now-180000||t<=(p.last[m.coin]??-1)||m.mom===null)continue;p.last[m.coin]=t;
+  if(p.positions[m.coin]||Object.keys(p.positions).length>=3||m.mom<=.002||m.spread>20||!(m.imbalance>0))continue;
+  const b=s.books[m.coin],quantity=250/b.ask,q=quoteFill(b.asks,quantity);if(!q||q.total+q.fee>p.cash||q.avg/b.ask-1>.002||q.total+q.fee>251)continue;
+  const cost=q.total+q.fee;p.cash-=cost;p.positions[m.coin]={id:p.nextId++,quantity,cost,entry:q.avg,opened:now};event(p,`PAPER entry ${m.coin}`,now);
+ }
+ return paperSnapshot(p,s,now,connected);
+}
