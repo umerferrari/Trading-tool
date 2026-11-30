@@ -29,3 +29,14 @@ Public mode polls the documented `allMids` endpoint every five seconds after a r
 ## License and dependencies
 
 MIT. Python standard library and browser-native HTML/CSS/JS/SVG only. No proprietary assets, external CDN, package installation, or paid service required. Public exchange data is an external service and subject to its own terms and availability.
+
+## v0.2 persistent research desk
+
+```sh
+python -m unittest -v test_quantlab
+python quantlab.py
+python quantlab.py --mode public
+python quantlab.py --replay
+```
+
+Use one running process per database. Demo and public data are stored separately under `data/` (ignored by Git). Each sample and checkpoint are committed atomically in SQLite. On restart positions and saved emergency latch recover; entries stay paused until manually started with fresh data. A disk write failure disables entries for the current process; inspect the database before restarting. Failed storage cannot guarantee preservation of the emergency latch. Data files grow; monitor disk usage. Replay runs independently of the saved portfolio, enables the baseline after the first sample and closes remaining simulated positions at the last sample. It is a sampled-mid replay, not an order-book backtest. No trained models, actual orders or verified trading edge. Kalman filtering and sample volatility are research analytics only.
