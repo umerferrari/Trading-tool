@@ -12,6 +12,7 @@ export function quoteFill(levels,quantity){
 // Single source of truth for scanner and paper entries. Rules are illustrative, not ML predictions.
 export function scanSetup(s,m,now,connected){
  const reject=reason=>({coin:m.coin,status:'WAIT',reason,entry:null,stop:null,target:null,quote:null,quantity:null,candle:null});
+ if(s.tradeFaults?.[m.coin])return reject('Market trade integrity fault; reconnect and reconcile');
  if(!connected||!m.valid||!Number.isFinite(m.spread))return reject('Fresh mid and book required');
  const closed=(s.candles[m.coin]||[]).filter(c=>c.t+60000<=now),t=closed.at(-1)?.t;
  if(!Number.isFinite(t)||t<now-180000||!Number.isFinite(m.mom))return reject('Need six contiguous closed candles');

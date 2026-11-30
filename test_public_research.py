@@ -14,3 +14,8 @@ class PublicResearchTests(unittest.TestCase):
         with self.assertRaises(ValueError):build_report(now=NOW,fetch=lambda *a:rows()[:-1],train=trainer)
     def test_bad_price(self):
         with self.assertRaises(ValueError):build_report(now=NOW,fetch=lambda *a:rows()[:-1]+[(NOW,float('nan'))],train=trainer)
+    def test_each_market_provenance(self):
+        for coin in ('BTC','ETH','SOL','HYPE','AVAX'):
+            r=build_report(coin=coin,now=NOW,fetch=rows,train=trainer)
+            self.assertEqual(r['market'],coin)
+            self.assertIn(f'closed candles {coin} 5m',r['report']['provenance'])

@@ -4,7 +4,7 @@ export const FRESH_MS = 20000;
 const positive = x => (typeof x==='number'||(typeof x==='string'&&x.trim()!=='')) && Number.isFinite(Number(x)) && Number(x)>0;
 const nonnegative = x => (typeof x==='number'||(typeof x==='string'&&x.trim()!=='')) && Number.isFinite(Number(x)) && Number(x)>=0;
 const validTime = (t,now) => Number.isFinite(t) && t>0 && t<=now+5000;
-export function createMarket(){return {mids:{},books:{},candles:{},trades:{},contexts:{},lastMid:0};}
+export function createMarket(){return {mids:{},books:{},candles:{},trades:{},contexts:{},tradeFaults:{},lastMid:0};}
 export function ingest(s,msg,now=Date.now()){
   if(!msg || typeof msg!=='object')return false;
   const d=msg.data;
@@ -26,13 +26,13 @@ export function ingest(s,msg,now=Date.now()){
   }
   if(msg.channel==='trades' && Array.isArray(d)){
     let changed=false;for(const t of d){if(!COINS.includes(t?.coin)||!['B','A'].includes(t.side)||!positive(t.px)||!positive(t.sz)||!Number.isFinite(Number(t.px)*Number(t.sz))||!validTime(Number(t.time),now)||!Number.isSafeInteger(t.tid)||t.tid<0)continue;
-      const a=s.trades[t.coin]||[], id=String(t.tid),time=Number(t.time);if(a.some(x=>x.id===id&&x.t===time))continue;a.push({id,t:time,side:t.side,px:Number(t.px),sz:Number(t.sz),received:now});a.sort((a,b)=>a.t-b.t);s.trades[t.coin]=a.slice(-2000);changed=true;}return changed;
+      const a=s.trades[t.coin]||[], id=String(t.tid),time=Number(t.time);const prior=a.find(x=>x.id===id&&x.t===time);if(prior){if(prior.px!==Number(t.px)||prior.sz!==Number(t.sz)||prior.side!==t.side){s.tradeFaults[t.coin]='Conflicting trade identity';changed=true;}continue;}a.push({id,t:time,side:t.side,px:Number(t.px),sz:Number(t.sz),received:now});a.sort((a,b)=>a.t-b.t);s.trades[t.coin]=a.slice(-2000);changed=true;}return changed;
   }return false;
 }
 export const isFresh=(at,now=Date.now())=>Number.isFinite(at)&&at>0&&now-at<=FRESH_MS&&at<=now+5000;
 export function metrics(s,c,now=Date.now()){
  const b=s.books[c],m=s.mids[c],cs=(s.candles[c]||[]).filter(x=>x.t+60000<=now),ts=(s.trades[c]||[]).filter(t=>t.t>=now-60000&&t.t<=now);
- const valid=isFresh(b?.at,now)&&isFresh(m?.at,now);const sum=a=>a.reduce((v,x)=>v+x.px*x.sz,0);
+ const valid=!s.tradeFaults?.[c]&&isFresh(b?.at,now)&&isFresh(m?.at,now);const sum=a=>a.reduce((v,x)=>v+x.px*x.sz,0);
  const bid=valid?sum(b.bids):0,ask=valid?sum(b.asks):0, buy=sum(ts.filter(x=>x.side==='B')),sell=sum(ts.filter(x=>x.side==='A'));
  const mom=cs.length>=6&&cs.slice(-6).every((x,i,a)=>i===0||x.t-a[i-1].t===60000)&&now-cs.at(-1).t<180000?cs.at(-1).c/cs.at(-6).c-1:null;
  const imbalance=valid&&Number.isFinite(bid+ask)&&bid+ask>0?(bid-ask)/(bid+ask):null;
@@ -47,6 +47,6 @@ export function priceQuotes(s,coin,now=Date.now(),connected=true){
  const m=s.mids[coin],b=s.books[coin],ctx=s.contexts[coin];
  const t=(s.trades[coin]||[]).filter(x=>x.t<=now).at(-1);
  const quote=(v,at)=>connected&&isFresh(at,now)&&Number.isFinite(v)&&v>0?{value:v,at}:null;
- const last=quote(t?.px,t?.t);if(last){last.ambiguous=(s.trades[coin]||[]).some(x=>x.t===t.t&&x.px!==t.px);last.received=t.received??null;}
+ const last=s.tradeFaults?.[coin]?null:quote(t?.px,t?.t);if(last){const same=(s.trades[coin]||[]).filter(x=>x.t===t.t).map(x=>x.px);last.ambiguous=same.some(x=>x!==t.px);last.range=[Math.min(...same),Math.max(...same)];last.received=t.received??null;}
  return {last,mid:quote(m?.price,m?.at),bid:quote(b?.bid,b?.at),ask:quote(b?.ask,b?.at),mark:quote(ctx?.mark,ctx?.at),oracle:quote(ctx?.oracle,ctx?.at)};
 }
