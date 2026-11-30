@@ -21,3 +21,5 @@ jobs:
           node-version: '22'
       - run: node --test docs/market.test.mjs
       - run: node --check docs/ui.mjs
+      - run: python -m unittest -v test_market_history
+      - run: python -m py_compile market_history.py test_market_history.py
