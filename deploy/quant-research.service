@@ -1,0 +1,9 @@
+[Unit]
+Description=Ferrari Quant candidate-only research cycle
+[Service]
+Type=oneshot
+WorkingDirectory=%h/Trading-tool
+ExecStart=%h/Trading-tool/.venv/bin/python research_cycle.py collect-train
+NoNewPrivileges=true
+UMask=0077
+Environment=OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
