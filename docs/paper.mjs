@@ -63,6 +63,7 @@ export function paperTick(p,s,now,connected){
  for(const m of markets){const cs=(s.candles[m.coin]||[]).filter(c=>c.t+60000<=now);const t=cs.at(-1)?.t;if(!Number.isFinite(t)||t<now-180000||t<=(p.last[m.coin]??-1)||m.mom===null)continue;p.last[m.coin]=t;
   if(p.positions[m.coin]||Object.keys(p.positions).length>=3)continue;
   const setup=scanSetup(s,m,now,connected),q=setup.quote,quantity=setup.quantity;if(!q||q.total+q.fee>p.cash)continue;
+  const valuation=paperSnapshot(p,s,now,connected).equity;if(valuation===null||valuation<=INITIAL*.98||valuation<=p.peak*.98){controlPaper(p,'halt',now);break;}
   const cost=q.total+q.fee;p.cash-=cost;p.positions[m.coin]={id:p.nextId++,quantity,cost,entry:q.avg,opened:now};event(p,`PAPER entry ${m.coin}`,now);
  }
  return paperSnapshot(p,s,now,connected);
