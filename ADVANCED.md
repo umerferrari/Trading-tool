@@ -34,7 +34,6 @@ Copy `deploy/quant-paper.service`, `deploy/quant-research.service`, `deploy/quan
 
 Internal review: no wallet secrets, signing, withdrawal or exchange write code in these new modules; finite-data and ordering validation, artifact checks, fixed chronological splits, constrained allocation, loopback recommendation, least-privilege CI permissions. This is not an independent security audit. Dependency advisories, SBOM, supply chain review, host hardening, restore drills, live feed verification and production monitoring remain external gates. Do not enable actual trading until an independently validated strategy, risk policy, authorized eligible account and tested execution infrastructure exist.
 
-
 ## v0.8: paired comparison, execution research and browser report viewer
 
 `challenger.py --champion <candidate-dir> --challenger <candidate-dir> --csv <extended.csv>` loads two frozen artifacts from the same original data and declared provenance, scores both on identical appended labeled observations, and reports the paired Brier difference, a deterministic illustrative block-bootstrap interval and fixed-notional net outcomes under identical assumed cost. At least 60 new labels are required. Candidates are never promoted. Original timestamp/market identity must be verified independently (price hash and provenance string are not proof). The bootstrap does not adjust for multiple comparisons or all serial dependence. Candidate artifacts must be trusted local files.
