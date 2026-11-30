@@ -61,3 +61,12 @@ node --test docs/market.test.mjs
 ```
 
 The report uses rolling chronological training windows, a one-sample embargo for next-step labels, disjoint test windows and train-only feature scaling. It includes Brier score versus the training base rate, direction accuracy, fixed-notional simulated round-trip results after an assumed cost, and drawdown. It is an offline evaluation, not a capital-funded portfolio simulation. No model is automatically promoted or used for live trading. Costs are illustrative, not current exchange fees; gaps or unequal sampling change the meaning of the horizon. No profitability claims can be inferred from the synthetic unit tests. Real historical data, additional execution modeling, out-of-sample acceptance criteria and live endpoint validation remain necessary.
+
+### Public historical candle collection
+
+```sh
+python market_history.py --coin BTC --interval 5m --count 500 --output btc-5m.csv
+python research.py --csv btc-5m.csv
+```
+
+The read-only candleSnapshot collector requests up to 500 recent closed candles from the official public API. It rejects gaps, wrong symbols/intervals, conflicting duplicates and invalid OHLC values; no fabricated fill-in data. The output is timestamped at candle close. The endpoint has finite historical coverage and rate limits. Live retrieval still requires a network-enabled machine; fixture tests do not verify exchange availability.
