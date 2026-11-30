@@ -23,6 +23,20 @@ export function scanSetup(s,m,now,connected){
  const cost=q.total+q.fee;
  return {coin:m.coin,status:'LONG WATCH',reason:'Momentum, spread, imbalance and depth pass',entry:q.avg,stop:cost*.99/(quantity*(1-FEE)),target:cost*1.02/(quantity*(1-FEE)),quote:q,quantity,candle:t};
 }
+export function eligibility(p,s,m,now,connected,ready=true){
+ const setup=scanSetup(s,m,now,connected);if(!setup.quote)return setup;
+ const block=reason=>({...setup,status:'BLOCKED',reason});
+ if(!ready||!p)return block('Paper portfolio unavailable');
+ if(p.halted)return block('Emergency or risk halt');
+ if(!p.enabled)return block('Paper desk paused');
+ if(!COINS.every(c=>metrics(s,c,now).valid))return block('Global market feed incomplete');
+ if(p.positions[m.coin])return block('Position already open');
+ if(Object.keys(p.positions).length>=3)return block('Portfolio position cap');
+ if(setup.candle<=(p.last[m.coin]??-1))return block('Candle already evaluated');
+ if(setup.quote.total+setup.quote.fee>p.cash)return block('Insufficient virtual cash');
+ const equity=paperSnapshot(p,s,now,connected).equity;if(equity===null)return block('Portfolio valuation unavailable');if(equity<=INITIAL*.98||equity<=p.peak*.98||p.closed.length>=9990)return block('Portfolio loss or ledger limit');
+ return {...setup,status:'PAPER ELIGIBLE',reason:'Market and portfolio checks pass; subject to next paper tick'};
+}
 export function paperSnapshot(p,s,now,connected){
  let equity=p.cash,exposure=0,stale=false;const positions=[];
  for(const [coin,v] of Object.entries(p.positions)){const b=s.books[coin];const q=connected&&isFresh(b?.at,now)&&isFresh(s.mids[coin]?.at,now)?quoteFill(b.bids,v.quantity):null;const mark=q?q.total-q.fee:null;if(mark===null)stale=true;else{equity+=mark;exposure+=mark;}positions.push({...v,coin,mark,pnl:mark===null?null:mark-v.cost});}
