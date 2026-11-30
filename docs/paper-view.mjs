@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: MIT
+import {newPaper,controlPaper,paperTick} from './paper.mjs';
+const $=id=>document.getElementById(id),paper=newPaper();let latest=null;
+const money=x=>Number.isFinite(x)?x.toFixed(2):'—';
+function table(id,rows){const body=$(id);body.replaceChildren();for(const row of rows){const tr=document.createElement('tr');for(const v of row){const td=document.createElement('td');td.textContent=String(v);tr.append(td);}body.append(tr);}}
+for(const action of ['start','pause','halt'])$('paper-'+action).onclick=()=>{controlPaper(paper,action);$('paper-status').textContent=paper.status;$('paper-start').disabled=paper.halted;};
+export function updatePaper(state,now,connected){latest=paperTick(paper,state,now,connected);$('paper-status').textContent=latest.status;$('paper-start').disabled=latest.halted;$('paper-summary').textContent=`Cash $${money(latest.cash)} | Equity $${money(latest.equity)} | Closed P&L $${money(latest.realized)}`;table('paper-positions',latest.positions.map(v=>[v.coin,money(v.entry),money(v.cost),money(v.mark),money(v.pnl)]));table('paper-closed',latest.closed.slice(-20).reverse().map(v=>[v.coin,money(v.entry),money(v.exit),money(v.pnl)]));$('paper-events').textContent=latest.events.slice(0,5).map(e=>new Date(e.time).toISOString().slice(11,19)+' '+e.message).join('\n');}
+$('paper-export').onclick=()=>{if(!latest)return;const url=URL.createObjectURL(new Blob([JSON.stringify({mode:'browser paper simulation only',...latest},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='ferrari-paper-session.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
