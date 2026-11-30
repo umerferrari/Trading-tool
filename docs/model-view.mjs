@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: MIT
+import {parseModelReport} from './model-report.mjs';
+const $=id=>document.getElementById(id);
+const number=n=>n.toFixed(4);let version=0;
+function clear(message){$('model-status').textContent=message;$('model-data').replaceChildren();}
+function render(r){clear('IMPORTED / UNVERIFIED RESEARCH CANDIDATE — NOT LIVE INFERENCE');const rows=[['Source',r.provenance],['Dataset SHA-256',r.hash],['Models',r.models.join(' + ')],['Holdout samples',r.scores.calibrated.n],['Calibrated Brier',number(r.scores.calibrated.brier)],['Base-rate Brier',number(r.scores.base_rate.brier)],['Calibration error',number(r.scores.calibrated.ece)],['Model disagreement',number(r.disagreement)],['Threshold',r.threshold===null?'ABSTAIN':number(r.threshold)],['Assumed cost (bp)',r.cost],['Simulated round trips',r.holdout.trades],['Fixed-notional net',number(r.holdout.net)],['Fixed-notional drawdown',number(r.holdout.drawdown)],...Object.entries(r.gates).map(([k,v])=>[k,v?'PASS':'FAIL']),['Research gates',r.passed?'ALL PASS / NOT APPROVED':'NOT PASSED']];for(const [k,v] of rows){const tr=document.createElement('tr');for(const x of [k,v]){const td=document.createElement('td');td.textContent=String(x);tr.append(td);}$('model-data').append(tr);}}
+$('model-file').addEventListener('change',async e=>{const v=++version;clear('Reading local report');const f=e.target.files?.[0];try{if(!f||f.size>250000)throw Error('Choose a JSON report under 250 KB');const r=parseModelReport(await f.text());if(v===version)render(r);}catch{if(v===version)clear('Invalid report / no candidate displayed');}});
+$('model-clear').addEventListener('click',()=>{version++;$('model-file').value='';clear('No report loaded');});
