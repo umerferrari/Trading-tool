@@ -4,11 +4,14 @@ export const FRESH_MS = 20000;
 const positive = x => (typeof x==='number'||(typeof x==='string'&&x.trim()!=='')) && Number.isFinite(Number(x)) && Number(x)>0;
 const nonnegative = x => (typeof x==='number'||(typeof x==='string'&&x.trim()!=='')) && Number.isFinite(Number(x)) && Number(x)>=0;
 const validTime = (t,now) => Number.isFinite(t) && t>0 && t<=now+5000;
-export function createMarket(){return {mids:{},books:{},candles:{},trades:{},lastMid:0};}
+export function createMarket(){return {mids:{},books:{},candles:{},trades:{},contexts:{},lastMid:0};}
 export function ingest(s,msg,now=Date.now()){
   if(!msg || typeof msg!=='object')return false;
   const d=msg.data;
   if(msg.channel==='allMids' && d?.mids){let count=0;for(const c of COINS)if(positive(d.mids[c])){s.mids[c]={price:Number(d.mids[c]),at:now};count++;}if(count)s.lastMid=now;return !!count;}
+  if(msg.channel==='activeAssetCtx' && COINS.includes(d?.coin) && d.ctx && positive(d.ctx.markPx) && positive(d.ctx.oraclePx)){
+    s.contexts[d.coin]={mark:Number(d.ctx.markPx),oracle:Number(d.ctx.oraclePx),at:now};return true;
+  }
   if(msg.channel==='l2Book' && COINS.includes(d?.coin) && validTime(Number(d.time),now) && Array.isArray(d.levels) && d.levels.length===2){
     const sides=d.levels.map(side=>Array.isArray(side)?side.filter(x=>x&&positive(x.px)&&positive(x.sz)).map(x=>({px:Number(x.px),sz:Number(x.sz)})):[]);
     if(!sides[0].length||!sides[1].length||sides.some((side,i)=>side.some((x,j)=>j>0&&(i===0?x.px>=side[j-1].px:x.px<=side[j-1].px))))return false;
@@ -36,4 +39,12 @@ export function metrics(s,c,now=Date.now()){
  return {coin:c,price:isFresh(m?.at,now)?m.price:null,valid,mom,imbalance,spread,buy,sell,count:ts.length};
 }
 export function kalman(a){if(!a.length)return [];let x=Math.log(a[0]),p=1e-5;return a.map((v,i)=>{if(i){p+=1e-7;const k=p/(p+1e-5);x+=k*(Math.log(v)-x);p*=1-k;}return Math.exp(x);});}
-export function subscriptions(){return [{type:'allMids'},...COINS.flatMap(coin=>[{type:'l2Book',coin},{type:'trades',coin},{type:'candle',coin,interval:'1m'}])];}
+export function subscriptions(){return [{type:'allMids'},...COINS.flatMap(coin=>[{type:'l2Book',coin},{type:'activeAssetCtx',coin},{type:'trades',coin},{type:'candle',coin,interval:'1m'}])];}
+
+// Never substitute another price type for an unavailable one. Last trades use exchange event time.
+export function priceQuotes(s,coin,now=Date.now(),connected=true){
+ const m=s.mids[coin],b=s.books[coin],ctx=s.contexts[coin];
+ const t=(s.trades[coin]||[]).filter(x=>x.t<=now).at(-1);
+ const quote=(v,at)=>connected&&isFresh(at,now)&&Number.isFinite(v)&&v>0?{value:v,at}:null;
+ return {last:quote(t?.px,t?.t),mid:quote(m?.price,m?.at),bid:quote(b?.bid,b?.at),ask:quote(b?.ask,b?.at),mark:quote(ctx?.mark,ctx?.at),oracle:quote(ctx?.oracle,ctx?.at)};
+}
