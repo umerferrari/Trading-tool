@@ -25,7 +25,7 @@ export function professionalChart(){
   if(typeof lib.createChart!=='function'||!lib.CandlestickSeries||!lib.HistogramSeries)throw Error('Unexpected chart API');
   host.hidden=false;chart=lib.createChart(host,{width:host.clientWidth||320,height:340,autoSize:true,layout:{background:{type:'solid',color:'#17100e'},textColor:'#e0c7b1',attributionLogo:true},grid:{vertLines:{color:'#39251c'},horzLines:{color:'#39251c'}},timeScale:{timeVisible:true,secondsVisible:false},rightPriceScale:{borderColor:'#593124'}});
   prices=chart.addSeries(lib.CandlestickSeries,{upColor:'#35d39a',downColor:'#f46172',borderVisible:false,wickUpColor:'#35d39a',wickDownColor:'#f46172'});
-  volume=chart.addSeries(lib.HistogramSeries,{priceFormat:{type:'volume'},priceScaleId:''});volume.priceScale().applyOptions({scaleMargins:{top:.82,bottom:0}});prices.priceScale().applyOptions({scaleMargins:{top:.08,bottom:.23}});
+  volume=chart.addSeries(lib.HistogramSeries,{priceFormat:{type:'volume'},priceScaleId:'',lastValueVisible:false,priceLineVisible:false});volume.priceScale().applyOptions({scaleMargins:{top:.82,bottom:0}});prices.priceScale().applyOptions({scaleMargins:{top:.08,bottom:.23}});
   chart.subscribeCrosshairMove(p=>{if(selected())describe(p.seriesData.get(prices)||rows.length&&{time:rows.at(-1).t/1000,open:rows.at(-1).o,high:rows.at(-1).h,low:rows.at(-1).l,close:rows.at(-1).c});});
   mode.querySelector('option[value=professional]').disabled=false;mode.value='professional';visibility();sync(true);
  }).catch(()=>{chart?.remove();chart=null;mode.value='canvas';visibility();});
