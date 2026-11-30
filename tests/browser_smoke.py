@@ -72,7 +72,8 @@ def main():
             raise RuntimeError('Fixture server not reachable')
         with sync_playwright() as pw:
             browser = pw.chromium.launch(headless=True)
-            page = browser.new_page(viewport={'width': 1440, 'height': 1000})
+            context = browser.new_context(viewport={'width': 1440, 'height': 1000})
+            page = context.new_page()
             evidence = Path(os.environ['QA_EVIDENCE_DIR']) if os.environ.get('QA_EVIDENCE_DIR') else None
             if evidence:
                 evidence.mkdir(parents=True, exist_ok=True)
