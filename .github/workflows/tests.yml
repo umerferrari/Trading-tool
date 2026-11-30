@@ -23,3 +23,5 @@ jobs:
       - run: node --check docs/ui.mjs
       - run: python -m unittest -v test_market_history
       - run: python -m py_compile market_history.py test_market_history.py
+      - run: python -W error::ResourceWarning -m unittest -v test_release
+      - run: python -m py_compile verify_live.py test_release.py
