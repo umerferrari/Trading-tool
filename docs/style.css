@@ -21,3 +21,8 @@ header{position:sticky;top:0;z-index:3;background:#160d0b;box-shadow:0 4px 16px 
 .report-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;margin:12px 0}.report-metrics>div{background:#140c09;border:1px solid var(--line);padding:12px;border-radius:8px;min-width:0}.report-metrics span{display:block;color:#cbb29c;font-size:12px}.report-metrics strong{display:block;color:var(--text);font-size:15px;line-height:1.5;overflow-wrap:anywhere}.report-metrics:empty{display:none}button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 
 #pro-chart{width:100%;height:340px;min-width:0}#pro-chart[hidden],#candle[hidden],#pro-chart-detail[hidden],#chart-detail[hidden]{display:none!important}#pro-chart-status,#pro-chart-detail{color:var(--text);font-size:12px;line-height:1.5}#chart-engine{margin:6px 0}
+
+/* Evidence-driven hierarchy and keyboard-scroll fixes. */
+main{align-items:start}.chart-attribution{display:block;margin:10px 0 6px}a{color:var(--amber)}.opportunity-table:focus-visible,#log:focus-visible,#health-panel:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+@media(min-width:901px){#market-panel,#chart-panel,#opportunity-panel,#watchlist-panel,#book-panel,#tape-panel{order:0}#market-panel{grid-column:span 2}#chart-panel{grid-column:span 4}#opportunity-panel,#tape-panel{grid-column:span 6}#watchlist-panel{grid-column:span 4}#book-panel{grid-column:span 2}#pro-chart{height:440px}}
+@media(max-width:900px){#market-panel,#chart-panel,#opportunity-panel,#watchlist-panel,#book-panel,#tape-panel{grid-column:span 6;order:0}}@media(max-width:580px){#pro-chart{height:300px}.opportunity-table td:last-child{min-width:130px}}
