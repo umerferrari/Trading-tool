@@ -23,11 +23,11 @@ def build_report(coin='BTC', interval='5m', now=None, fetch=download, train=None
 
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--output',type=Path,required=True);a=p.parse_args()
-    try: result=build_report()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--output',type=Path,required=True);p.add_argument('--coin',choices=COINS,default='BTC');a=p.parse_args()
+    try: result=build_report(a.coin)
     except Exception as exc:
         # Publish explicit unavailability, never reuse stale report or fabricate numbers.
-        result={'schema':1,'status':'unavailable','collected_at_ms':int(time.time()*1000)}
+        result={'schema':1,'status':'unavailable','market':a.coin,'collected_at_ms':int(time.time()*1000)}
         print(f'Research unavailable: {type(exc).__name__}: {exc}')
     a.output.parent.mkdir(parents=True,exist_ok=True)
     tmp=a.output.with_suffix('.tmp');tmp.write_text(json.dumps(result,allow_nan=False,indent=2)+'\n');tmp.replace(a.output)
