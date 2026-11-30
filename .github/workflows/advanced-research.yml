@@ -18,16 +18,16 @@ jobs:
       - run: python -m unittest -v test_advanced test_challenger test_execution_lab test_live_research test_public_research test_continuous test_testnet_execution test_operations test_price_reconcile test_directional_validation test_research_server
       - run: python -m py_compile advanced.py book_replay.py research_cycle.py testnet_probe.py challenger.py execution_lab.py continuous.py testnet_execution.py
   external-read-only:
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - run: python verify_live.py --website
+      - run: python verify_live.py
       - run: python testnet_probe.py
 
   public-candle-research:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
