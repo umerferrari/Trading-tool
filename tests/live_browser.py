@@ -1,0 +1,46 @@
+"""Read-only deployed-site E2E test; no fixtures, secrets, or order submission. MIT."""
+import json
+from playwright.sync_api import sync_playwright
+
+URL = 'https://umerferrari.github.io/Trading-tool/'
+COINS = ('BTC','ETH','SOL','HYPE','AVAX')
+
+
+def main():
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(headless=True)
+        page = browser.new_page(viewport={'width': 1440, 'height': 1000})
+        errors = []
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        response = page.goto(URL, wait_until='domcontentloaded', timeout=60000)
+        assert response and response.ok, 'Website did not return HTTP success'
+        page.locator('#model-file').wait_for(timeout=15000)
+        page.wait_for_function("document.querySelector('#status').textContent.includes('LIVE MIDS / BOOK LIVE')", timeout=90000)
+        for coin in COINS:
+            page.locator('#coin').select_option(coin)
+            page.wait_for_function("document.querySelector('#status').textContent.includes('LIVE MIDS / BOOK LIVE')", timeout=45000)
+            assert page.locator('#price').inner_text() not in ('—','')
+            assert coin in page.locator('#snapshot').inner_text()
+        # Real public trade tape and candle stream must arrive, not synthetic fixtures.
+        page.wait_for_function("document.querySelectorAll('#tape tr').length>0", timeout=90000)
+        page.wait_for_function("[...document.querySelectorAll('#quality tr')].every(r=>r.cells[3].textContent!=='—')", timeout=90000)
+        page.locator('#notional').select_option('1000')
+        with page.expect_download() as download:
+            page.locator('#export').click()
+        with open(download.value.path(), encoding='utf-8') as f:
+            result = json.load(f)
+        assert result['notional']==1000 and len(result['markets'])==5
+        page.locator('#model-file').set_input_files({'name':'invalid.json','mimeType':'application/json','buffer':b'{}'})
+        page.wait_for_function("document.querySelector('#model-status').textContent.includes('Invalid report')")
+        page.locator('#model-clear').click()
+        assert page.locator('#model-status').inner_text()=='No report loaded'
+        page.set_viewport_size({'width':390,'height':844})
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'Mobile horizontal overflow'
+        page.locator('#reconnect').click()
+        page.wait_for_function("document.querySelector('#status').textContent.includes('LIVE MIDS / BOOK LIVE')", timeout=90000)
+        assert not errors, errors
+        print('PASS: deployed HTML, actual market mids/books, candles, trade tape, export, report rejection, mobile width, reconnect; no orders.')
+        browser.close()
+
+
+if __name__=='__main__': main()
