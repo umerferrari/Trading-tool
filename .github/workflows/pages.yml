@@ -44,7 +44,7 @@ jobs:
       - name: Generate historical public research or explicit unavailable status
         run: python public_research.py --output docs/public-research.json
       - name: Stamp exact source revision
-        run: python -c 'import json, os; from pathlib import Path; Path("docs/release.json").write_text(json.dumps({"commit":os.environ["GITHUB_SHA"],"release":"2.0-alpha.1"}))'
+        run: python -c 'import json, os; from pathlib import Path; Path("docs/release.json").write_text(json.dumps({"commit":os.environ["GITHUB_SHA"],"release":"2.0-alpha.2"}))'
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
