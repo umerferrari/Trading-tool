@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: MIT
+import {aggregateCandles,viewWindow,closestBar} from './chart-core.mjs';
+const $=id=>document.getElementById(id),fmt=v=>Number.isFinite(v)?v.toLocaleString('en-US',{maximumFractionDigits:8}):'—';
+export function initChart(){
+ const canvas=$('candle'),ctx=canvas.getContext('2d');let rows=[],visible=[],coin='',period=1,count=60,offset=0,hover=null,levels=null,key='',layout=null,now=0;
+ const controls=()=>{$('chart-earlier').disabled=offset>=Math.max(0,rows.length-count);$('chart-later').disabled=offset<=0;$('chart-in').disabled=count<=8;$('chart-out').disabled=count>=180;};
+ function draw(){if(!canvas.clientWidth)return;const w=canvas.clientWidth,h=Math.max(270,Math.min(430,Math.round(w*.58))),dpr=Math.min(3,window.devicePixelRatio||1);if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}canvas.style.height=h+'px';ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.font='12px ui-monospace, monospace';ctx.fillStyle='#cbb29c';visible=viewWindow(rows,count,offset);controls();layout=null;
+  if(!visible.length){ctx.fillText('Waiting for complete closed candles',12,h/2);$('chart-detail').textContent='No complete candles for selected timeframe.';return;}
+  const step=period*60000,start=visible[0].t,end=visible.at(-1).t+step,left=8,right=Math.max(left+20,w-92),top=16,bottom=h-80,span=end-start;const low=Math.min(...visible.map(r=>r.l)),high=Math.max(...visible.map(r=>r.h)),pad=Math.max((high-low)*.06,high*.0001),lo=low-pad,hi=high+pad,x=t=>left+(t-start)/span*(right-left),y=p=>top+(hi-p)/(hi-lo)*(bottom-top),bw=Math.max(1,(right-left)*step/span*.62);layout={left,right,top,bottom,start,end,step,x,y};
+  const line=(a,b,c,d,color)=>{ctx.strokeStyle=color;ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(c,d);ctx.stroke();};
+  for(let i=0;i<=4;i++){const yy=top+(bottom-top)*i/4;line(left,yy,right,yy,'#593124');ctx.fillStyle='#cbb29c';ctx.fillText(fmt(hi-(hi-lo)*i/4),right+5,yy+4);}
+  const maxV=Math.max(1,...visible.map(r=>r.v));for(const r of visible){const xx=x(r.t+step/2),color=r.c>=r.o?'#35d39a':'#f46172';line(xx,y(r.h),xx,y(r.l),color);ctx.fillStyle=color;ctx.fillRect(xx-bw/2,Math.min(y(r.o),y(r.c)),bw,Math.max(1,Math.abs(y(r.o)-y(r.c))));ctx.globalAlpha=.55;const vh=r.v/maxV*42;ctx.fillRect(xx-bw/2,h-24-vh,bw,vh);ctx.globalAlpha=1;}
+  for(let i=0;i<3;i++){const t=start+(span-step)*i/2;ctx.fillStyle='#cbb29c';ctx.fillText(new Date(t).toISOString().slice(11,16),Math.min(right-38,x(t)),h-5);}
+  if(levels){for(const [label,v,color] of [['Entry',levels.entry,'#f5cc65'],['Stop',levels.stop,'#f46172'],['Target',levels.target,'#35d39a']])if(Number.isFinite(v)&&v>=lo&&v<=hi){ctx.setLineDash([4,4]);line(left,y(v),right,y(v),color);ctx.setLineDash([]);ctx.fillStyle=color;ctx.fillText(label,right-52,y(v)-4);}}
+  const bar=hover==null?visible.at(-1):closestBar(visible,hover,step);if(bar&&hover!=null){ctx.setLineDash([3,3]);line(x(bar.t+step/2),top,x(bar.t+step/2),h-24,'#f2e4d5');line(left,y(bar.c),right,y(bar.c),'#f2e4d5');ctx.setLineDash([]);}
+  $('chart-detail').textContent=bar?`${coin} · ${new Date(bar.t).toISOString().slice(11,16)} UTC | O ${fmt(bar.o)} · H ${fmt(bar.h)} · L ${fmt(bar.l)} · C ${fmt(bar.c)} · Vol ${fmt(bar.v)}`:'No candle in this interval (gap)';
+ }
+ function change(fn){fn();hover=null;offset=Math.max(0,Math.min(offset,Math.max(0,rows.length-count)));draw();}
+ $('chart-period').onchange=()=>{period=Number($('chart-period').value);count=60;offset=0;key='';update(raw,coin,now,levels);};
+ $('chart-earlier').onclick=()=>change(()=>offset+=Math.max(1,Math.floor(count/3)));$('chart-later').onclick=()=>change(()=>offset-=Math.max(1,Math.floor(count/3)));$('chart-in').onclick=()=>change(()=>count=Math.max(8,Math.floor(count*.7)));$('chart-out').onclick=()=>change(()=>count=Math.min(180,Math.ceil(count/ .7)));$('chart-reset').onclick=()=>change(()=>{count=60;offset=0;});
+ canvas.addEventListener('pointermove',e=>{if(!layout)return;const r=canvas.getBoundingClientRect(),xx=e.clientX-r.left;if(xx<layout.left||xx>layout.right)return;hover=layout.start+(xx-layout.left)/(layout.right-layout.left)*(layout.end-layout.start);draw();});canvas.addEventListener('pointerleave',()=>{hover=null;draw();});canvas.addEventListener('keydown',e=>{const actions={ArrowLeft:'chart-earlier',ArrowRight:'chart-later','+':'chart-in','-':'chart-out',Home:'chart-reset'};if(actions[e.key]){e.preventDefault();$(actions[e.key]).click();}});
+ let raw=[];function update(data,symbol,t,overlay){raw=data;now=t;if(symbol!==coin){coin=symbol;offset=0;hover=null;}const next=aggregateCandles(data,period,t),k=JSON.stringify([symbol,period,next,overlay]);levels=overlay;if(k===key)return;key=k;rows=next;offset=Math.min(offset,Math.max(0,rows.length-count));draw();}
+ new ResizeObserver(()=>{if(canvas.clientWidth)draw();}).observe(canvas.parentElement);return {update,redraw:draw};
+}
