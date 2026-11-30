@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: MIT
+export const COINS = ['BTC','ETH','SOL','HYPE','AVAX'];
+export const FRESH_MS = 20000;
+const positive = x => Number.isFinite(Number(x)) && Number(x)>0;
+const validTime = (t,now) => Number.isFinite(t) && t>0 && t<=now+5000;
+export function createMarket(){return {mids:{},books:{},candles:{},trades:{},lastMid:0};}
+export function ingest(s,msg,now=Date.now()){
+  if(!msg || typeof msg!=='object')return false;
+  const d=msg.data;
+  if(msg.channel==='allMids' && d?.mids){let count=0;for(const c of COINS)if(positive(d.mids[c])){s.mids[c]={price:Number(d.mids[c]),at:now};count++;}if(count)s.lastMid=now;return !!count;}
+  if(msg.channel==='l2Book' && COINS.includes(d?.coin) && validTime(Number(d.time),now) && Array.isArray(d.levels) && d.levels.length===2){
+    const sides=d.levels.map(side=>Array.isArray(side)?side.filter(x=>x&&positive(x.px)&&positive(x.sz)).map(x=>({px:Number(x.px),sz:Number(x.sz)})):[]);
+    if(!sides[0].length||!sides[1].length)return false;
+    const bid=sides[0][0].px,ask=sides[1][0].px;if(bid>ask || Number(d.time)<(s.books[d.coin]?.at||0))return false;
+    s.books[d.coin]={bid,ask,bids:sides[0],asks:sides[1],at:Number(d.time)};return true;
+  }
+  if(msg.channel==='candle'){
+    let changed=false;for(const c of Array.isArray(d)?d:[d]){if(!COINS.includes(c?.s)||c.i!=='1m'||!validTime(Number(c.t),now)||![c.o,c.h,c.l,c.c].every(positive)||Number(c.h)<Math.max(Number(c.o),Number(c.c),Number(c.l))||Number(c.l)>Math.min(Number(c.o),Number(c.c))||!Number.isFinite(Number(c.v))||Number(c.v)<0)continue;
+      let a=s.candles[c.s]||[];const row={t:Number(c.t),o:Number(c.o),h:Number(c.h),l:Number(c.l),c:Number(c.c),v:Number(c.v)};a=a.filter(x=>x.t!==row.t);a.push(row);a.sort((a,b)=>a.t-b.t);s.candles[c.s]=a.slice(-180);changed=true;}return changed;
+  }
+  if(msg.channel==='trades' && Array.isArray(d)){
+    let changed=false;for(const t of d){if(!COINS.includes(t?.coin)||!['B','A'].includes(t.side)||!positive(t.px)||!positive(t.sz)||!validTime(Number(t.time),now)||t.tid==null)continue;
+      const a=s.trades[t.coin]||[];if(a.some(x=>x.id===String(t.tid)))continue;a.push({id:String(t.tid),t:Number(t.time),side:t.side,px:Number(t.px),sz:Number(t.sz)});a.sort((a,b)=>a.t-b.t);s.trades[t.coin]=a.slice(-500);changed=true;}return changed;
+  }return false;
+}
+export const isFresh=(at,now=Date.now())=>Number.isFinite(at)&&at>0&&now-at<=FRESH_MS&&at<=now+5000;
+export function metrics(s,c,now=Date.now()){
+ const b=s.books[c],m=s.mids[c],cs=(s.candles[c]||[]).filter(x=>x.t+60000<=now),ts=(s.trades[c]||[]).filter(t=>t.t>=now-60000&&t.t<=now);
+ const valid=isFresh(b?.at,now)&&isFresh(m?.at,now);const sum=a=>a.reduce((v,x)=>v+x.px*x.sz,0);
+ const bid=valid?sum(b.bids):0,ask=valid?sum(b.asks):0, buy=sum(ts.filter(x=>x.side==='B')),sell=sum(ts.filter(x=>x.side==='A'));
+ const mom=cs.length>=6&&cs.at(-1).t-cs.at(-6).t===300000&&now-cs.at(-1).t<180000?cs.at(-1).c/cs.at(-6).c-1:null;
+ const imbalance=valid&&bid+ask>0?(bid-ask)/(bid+ask):null;
+ const spread=valid?(b.ask-b.bid)/((b.ask+b.bid)/2)*10000:null;
+ return {coin:c,price:isFresh(m?.at,now)?m.price:null,valid,mom,imbalance,spread,buy,sell,count:ts.length};
+}
+export function kalman(a){if(!a.length)return [];let x=Math.log(a[0]),p=1e-5;return a.map((v,i)=>{if(i){p+=1e-7;const k=p/(p+1e-5);x+=k*(Math.log(v)-x);p*=1-k;}return Math.exp(x);});}
+export function subscriptions(){return [{type:'allMids'},...COINS.flatMap(coin=>[{type:'l2Book',coin},{type:'trades',coin},{type:'candle',coin,interval:'1m'}])];}
