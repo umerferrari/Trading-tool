@@ -151,6 +151,8 @@ def main():
             wait_dom(page, "document.querySelector('#model-status').textContent.includes('Invalid report')")
             page.locator('#model-clear').click()
             assert page.locator('#model-status').inner_text() == 'No report loaded'
+            page.locator('#continuous-refresh').click()
+            wait_dom(page, "document.querySelector('#continuous-status').textContent.includes('UNAVAILABLE')")
             page.locator('#inference-file').set_input_files({'name':'invalid.json','mimeType':'application/json','buffer':b'{}'})
             wait_dom(page, "document.querySelector('#inference-status').textContent.includes('Invalid')")
             page.locator('#inference-clear').click()
