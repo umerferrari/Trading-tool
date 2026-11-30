@@ -1,0 +1,10 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {newPaper,controlPaper,paperTick} from './paper.mjs';import {decodeCheckpoint,encodeCheckpoint,readCheckpoint,saveCheckpoint,KEY} from './paper-storage.mjs';import {COINS,createMarket} from './market.mjs';
+const now=1800000000000;function store(){let data=new Map();return {getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};}
+function active(){let p=newPaper();const s=createMarket();for(const c of COINS){s.mids[c]={at:now,price:100};s.books[c]={at:now,bid:99.95,ask:100.05,bids:[{px:99.95,sz:100}],asks:[{px:100.05,sz:10}]};s.candles[c]=Array.from({length:6},(_,i)=>({t:now-360000+i*60000,c:99+i*.2}));}controlPaper(p,'start',now);paperTick(p,s,now,true);return {p,s};}
+test('new storage initializes virtual cash',()=>assert.equal(readCheckpoint(store()).cash,10000));
+test('positions and cash restored paused',()=>{const {p}=active();const db=store();saveCheckpoint(db,p);const r=readCheckpoint(db);assert.deepEqual(r.positions,p.positions);assert.equal(r.cash,p.cash);assert.equal(r.enabled,false);assert.equal(Object.keys(r.positions).length,3);});
+test('halt survives reload and exit ledger reconciles',()=>{const {p,s}=active();controlPaper(p,'halt',now);paperTick(p,s,now+1,true);const r=decodeCheckpoint(encodeCheckpoint(p));assert.equal(r.halted,true);assert.equal(r.closed.length,3);assert.equal(controlPaper(r,'start',now+2),false);});
+test('tampered cash and invalid version rejected',()=>{const {p}=active();p.cash+=1;assert.throws(()=>encodeCheckpoint(p),/ledger/);assert.throws(()=>decodeCheckpoint('{"version":2}'));});
+test('duplicate position identifiers rejected',()=>{const {p}=active();p.positions.ETH.id=p.positions.BTC.id;assert.throws(()=>encodeCheckpoint(p));});
+test('corrupt storage not reset',()=>{const db=store();db.setItem(KEY,'broken');assert.throws(()=>readCheckpoint(db));assert.equal(db.getItem(KEY),'broken');});
+test('quota failure propagates',()=>assert.throws(()=>saveCheckpoint({setItem(){throw Error('quota');}},newPaper()),/quota/));
