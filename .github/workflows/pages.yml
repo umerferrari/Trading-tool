@@ -25,6 +25,8 @@ jobs:
       - run: node --test docs/*.test.mjs
       - run: node --check docs/ui.mjs
       - run: node --check docs/model-view.mjs
+      - run: node --check docs/paper-view.mjs
+      - run: node --check docs/inference-view.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
