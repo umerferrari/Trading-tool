@@ -193,6 +193,9 @@ def main():
             assert page.locator('#export').is_disabled()
             page.locator('#reconnect').click()
             wait_dom(page, "document.querySelector('#status').textContent.includes('LIVE MIDS / BOOK LIVE')")
+            if evidence and os.environ.get('QA_AXE_PATH'):
+                from accessibility_audit import audit
+                audit(page,evidence,Path(os.environ['QA_AXE_PATH']).resolve())
             assert not errors, errors
             print('PASS: fixture data, analytics, export, mobile layout, disconnect, reconnect')
             browser.close()
