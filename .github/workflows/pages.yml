@@ -2,7 +2,7 @@ name: public-market-pages
 on:
   push:
     branches: [main]
-    paths: ['docs/**', '.github/workflows/pages.yml', 'public_research.py', 'advanced.py', 'research.py', 'market_history.py', 'requirements-research.txt', 'tests/live_browser.py', 'tests/browser_smoke.py', 'verify_live.py']
+    paths: ['docs/**', '.github/workflows/pages.yml', 'public_research.py', 'advanced.py', 'research.py', 'market_history.py', 'requirements-research.txt', 'tests/live_browser.py', 'tests/browser_smoke.py', 'tests/accessibility_audit.py', 'scripts/**', 'verify_live.py']
   workflow_dispatch:
   schedule:
     - cron: "17 3 * * *"
@@ -37,10 +37,13 @@ jobs:
           python -m pip install playwright==1.57.0
           python -m playwright install --with-deps chromium
       - name: Build self-hosted professional chart bundle
-        run: bash scripts/vendor-chart.sh
+        run: |
+          bash scripts/vendor-chart.sh
+          bash scripts/vendor-axe.sh
       - name: Pre-deployment browser acceptance
         env:
           QA_EVIDENCE_DIR: qa-evidence
+          QA_AXE_PATH: qa-tools/axe.min.js
           REQUIRE_PRO_CHART: '1'
         run: python tests/browser_smoke.py
       - uses: actions/upload-artifact@v4
