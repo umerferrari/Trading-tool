@@ -36,3 +36,11 @@ The independent deployment gates and remaining scope must not be relabeled as co
 
 The public observatory now adds per-market freshness and candle gaps, hypothetical displayed-depth sweep costs, time-aligned return correlations, observed one-minute volatility and local JSON export. No trading signals or order execution. A book sweep is a static estimate, not a fill guarantee; it excludes fees and latency. Correlations and volatility need at least ten contiguous closed return observations; the website retains only session data. Both Pages and offline CI now run all JavaScript test files.
 The separate `browser-fixture` job uses Playwright and Chromium with intercepted WebSocket messages, including mobile width, export and reconnect. This is not a test of live exchange connectivity. The Pages workflow now has a separate post-deploy `external-smoke` job for public REST and website HTML checks. Neither new GitHub job is considered passed until its actual status is checked.
+
+
+## v0.8 acceptance additions
+
+- `python -m unittest -v test_challenger test_execution_lab`: paired frozen comparisons, visible queue, funding arithmetic and invalid-input checks.
+- `node --test docs/*.test.mjs`: includes research report schema and recomputed gates.
+- `python tests/live_browser.py`: actual deployed URL, unmocked market WebSocket, all five mids/books, trade/candle arrival, export, invalid model report handling, mobile width and reconnect. Requires network and Playwright Chromium. Pages deploy triggers this independent gate; deployment success alone is not a live test pass.
+- Research report viewer is not a running ML backend. No real orders, no signer, no verified edge. The portfolio, queue and funding simulations are still approximations. Always-on deployment, independent audit and real-data validation remain separate acceptance requirements.
