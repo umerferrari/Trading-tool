@@ -1,5 +1,6 @@
 """Playwright fixture smoke test. No exchange connection or actual orders."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -12,14 +13,11 @@ COINS = ('BTC', 'ETH', 'SOL', 'HYPE', 'AVAX')
 
 
 def fixture(ws):
-    now = int(time.time() * 1000)
-    minute = now // 60000 * 60000
+    subs = []
 
-    def receive(raw):
-        msg = json.loads(raw)
-        if msg.get('method') != 'subscribe':
-            return
-        sub = msg['subscription']
+    def publish(sub):
+        now = int(time.time() * 1000)
+        minute = now // 60000 * 60000
         kind, coin = sub['type'], sub.get('coin')
         if kind == 'allMids':
             payload = {'mids': {c: '100' for c in COINS}}
@@ -37,6 +35,15 @@ def fixture(ws):
         else:
             raise AssertionError(f'Unexpected subscription: {kind}')
         ws.send(json.dumps({'channel': kind, 'data': payload}))
+
+    def receive(raw):
+        msg = json.loads(raw)
+        if msg.get('method') == 'subscribe':
+            subs.append(msg['subscription'])
+            publish(subs[-1])
+        elif msg.get('method') == 'ping':
+            for sub in subs:
+                publish(sub)
 
     ws.on_message(receive)
 
@@ -56,6 +63,10 @@ def main():
         with sync_playwright() as pw:
             browser = pw.chromium.launch(headless=True)
             page = browser.new_page(viewport={'width': 1440, 'height': 1000})
+            evidence = Path(os.environ['QA_EVIDENCE_DIR']) if os.environ.get('QA_EVIDENCE_DIR') else None
+            if evidence:
+                evidence.mkdir(parents=True, exist_ok=True)
+                page.add_init_script("window.qaLongTasks=[];try{new PerformanceObserver(l=>window.qaLongTasks.push(...l.getEntries().map(e=>e.duration))).observe({type:'longtask',buffered:true})}catch{}")
             errors = []
             page.on('pageerror', lambda err: errors.append(str(err)))
             sockets = []
@@ -72,6 +83,8 @@ def main():
             page.wait_for_function("document.querySelector('#q-mark').textContent==='100.25' && document.querySelector('#q-last').textContent==='100'")
             assert page.locator('#price').inner_text()=='100'
             assert page.locator('#watchlist tr').count()==5
+            if evidence:
+                page.screenshot(path=str(evidence/'overview-desktop.png'), full_page=True)
             page.locator('#watchlist button[data-coin=ETH]').click()
             assert page.locator('#coin').input_value()=='ETH'
             page.locator('#watchlist button[data-coin=BTC]').click()
@@ -102,13 +115,18 @@ def main():
             page.wait_for_function("document.querySelector('#corr tr td:nth-child(2)').textContent==='1'")
             page.locator('[data-workspace=analytics]').click()
             page.locator('#notional').select_option('50000')
-            assert '100%' in page.locator('#liquidity').inner_text()
+            page.wait_for_function("document.querySelector('#liquidity').textContent.includes('100%')")
             with page.expect_download() as dl:
                 page.locator('#export').click()
             assert dl.value.suggested_filename == 'ferrari-quant-research.json'
             data = json.loads(Path(dl.value.path()).read_text())
             assert data['notional'] == 50000 and len(data['markets']) == 5
             page.locator('[data-workspace=research]').click()
+            page.route('**/public-research-ETH.json', lambda r: r.fulfill(json={'schema':1,'status':'unavailable','market':'ETH','collected_at_ms':int(time.time()*1000)}))
+            page.locator('#public-coin').select_option('ETH')
+            page.wait_for_function("document.querySelector('#public-status').textContent.includes('UNAVAILABLE')")
+            if evidence:
+                page.screenshot(path=str(evidence/'research-desktop.png'), full_page=True)
             page.locator('#model-file').set_input_files({'name':'invalid.json','mimeType':'application/json','buffer':b'{}'})
             page.wait_for_function("document.querySelector('#model-status').textContent.includes('Invalid report')")
             page.locator('#model-clear').click()
@@ -144,6 +162,10 @@ def main():
             assert 'ETH' in page.locator('#snapshot').inner_text()
             page.set_viewport_size({'width': 390, 'height': 844})
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            if evidence:
+                page.screenshot(path=str(evidence/'overview-mobile.png'), full_page=True)
+                stats=page.evaluate("({viewport:{width:innerWidth,height:innerHeight},longTaskMs:window.qaLongTasks||[],domNodes:document.querySelectorAll('*').length,navigation:performance.getEntriesByType('navigation').map(x=>({domContentLoaded:x.domContentLoadedEventEnd,load:x.loadEventEnd}))})")
+                (evidence/'fixture-performance.json').write_text(json.dumps(stats,indent=2))
             sockets[-1].close()
             page.wait_for_function("document.querySelector('#status').textContent==='DISCONNECTED'")
             assert page.locator('#export').is_disabled()
