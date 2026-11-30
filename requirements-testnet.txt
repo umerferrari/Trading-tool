@@ -1,0 +1,2 @@
+# Optional, manually invoked testnet-only SDK. Never install in public web hosting.
+hyperliquid-python-sdk==0.24.1
