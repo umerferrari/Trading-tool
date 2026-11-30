@@ -1,3 +1,4 @@
+import {archiveSummary,openArchive,saveRun,readRuns} from './opportunity-archive.mjs';
 import {newJournal,observeSetups} from './opportunity-journal.mjs';
 import {initChart} from './chart-view.mjs';
 import {latencySummary} from './chart-core.mjs';
@@ -28,7 +29,22 @@ function canvas(id){const c=$(id),g=c.getContext('2d');g.clearRect(0,0,c.width,c
 function line(g,x,y,X,Y,c){g.strokeStyle=c;g.beginPath();g.moveTo(x,y);g.lineTo(X,Y);g.stroke();}function txt(g,x,y,s,c=colors.muted){g.fillStyle=c;g.fillText(s,x,y);}function empty(g,h){txt(g,12,h/2,'Waiting for valid exchange data');}
 function series(id,arrays){const [g,w,h]=canvas(id);const all=arrays.flatMap(x=>x.v);if(all.length<2){empty(g,h);return;}const lo=Math.min(...all),hi=Math.max(...all),r=hi-lo||1;for(let i=1;i<5;i++)line(g,0,h*i/5,w,h*i/5,colors.line);for(const a of arrays)for(let i=1;i<a.v.length;i++)line(g,8+(i-1)*(w-16)/(a.v.length-1),h-8-(a.v[i-1]-lo)/r*(h-16),8+i*(w-16)/(a.v.length-1),h-8-(a.v[i]-lo)/r*(h-16),a.c);}
 const chart=initChart(),journal=newJournal();
-$('journal-export').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({mode:'observed session setups only',...journal},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='ferrari-opportunity-journal.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+const runId=globalThis.crypto?.randomUUID?.()||`${Date.now()}-${Math.random()}`;
+let archiveDb=null, archiveBusy=false, archiveKey='',archiveError=false, savedOutcomes=new Map();
+void openArchive().then(db=>{archiveDb=db;setText('journal-storage','Local archive ready · up to 20 page runs');}).catch(()=>{archiveError=true;setText('journal-storage','Local archive unavailable · export this session');});
+function updateArchive(now){
+ const rows=archiveSummary(journal.events,state.candles,now);
+ for(const row of rows){if(row.status==='OBSERVED'||!savedOutcomes.has(row.id))savedOutcomes.set(row.id,row);else if(savedOutcomes.get(row.id).status!=='OBSERVED')savedOutcomes.set(row.id,row);}
+ // Keep outcomes bounded to currently retained detected events.
+ const ids=new Set(rows.map(x=>x.id));for(const id of savedOutcomes.keys())if(!ids.has(id))savedOutcomes.delete(id);
+ const outcomes=[...savedOutcomes.values()],observed=outcomes.filter(x=>x.status==='OBSERVED').length;
+ setText('journal-outcomes',`${observed} observed · ${outcomes.filter(x=>x.status==='PENDING').length} pending · ${outcomes.filter(x=>x.status==='UNRESOLVED').length} unresolved`);
+ if(!archiveDb||archiveBusy||archiveError||!journal.events.length)return;
+ const key=JSON.stringify([journal.events,outcomes]);if(key===archiveKey)return;
+ archiveBusy=true;const run={id:runId,updated:now,events:structuredClone(journal.events),outcomes:structuredClone(outcomes)};
+ void saveRun(archiveDb,run).then(()=>{archiveKey=key;setText('journal-storage','Local archive saved · up to 20 page runs');}).catch(()=>{archiveError=true;setText('journal-storage','Archive write failed · export this session');}).finally(()=>{archiveBusy=false;});
+}
+$('journal-export').onclick=async()=>{const current={id:runId,updated:Date.now(),events:journal.events,outcomes:[...savedOutcomes.values()]};let runs=[];try{if(archiveDb)runs=await readRuns(archiveDb);}catch{setText('journal-storage','Archive read failed · exporting this session only');}const data={mode:'observed setup research only / no execution performance',runs:[current,...runs.filter(r=>r.id!==runId)]};const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='ferrari-opportunity-journal.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 function renderWatchlist(ms,now,online){
  const order=$('watchlist-sort').value;const rows=ms.map(m=>({...m,quote:priceQuotes(state,m.coin,now,online).last}));if(order==='momentum')rows.sort((a,b)=>(b.mom??-Infinity)-(a.mom??-Infinity));else if(order==='spread')rows.sort((a,b)=>(a.spread??Infinity)-(b.spread??Infinity));
  const body=$('watchlist');for(const [i,m] of rows.entries()){const tr=body.rows[i]||body.insertRow();let td=tr.cells[0]||tr.insertCell();let button=td.firstElementChild;if(!button){button=document.createElement('button');button.className='watchlist-market';td.append(button);button.onclick=()=>{$('coin').value=button.dataset.coin;$('coin').dispatchEvent(new Event('change'));};}button.dataset.coin=m.coin;button.textContent=m.coin+'-PERP';button.setAttribute('aria-pressed',String(m.coin===$('coin').value));const values=[m.quote?.ambiguous?'Ambiguous':formatQuote(m.quote?.value),pct(online?m.mom:null),num(online?m.spread:null,3),online&&m.valid?'READY':'WAIT'];values.forEach((v,j)=>{const cell=tr.cells[j+1]||tr.insertCell();if(cell.textContent!==v)cell.textContent=v;});}
@@ -58,7 +74,7 @@ function renderQuotes(coin,now,online){
 }
 function renderOpportunities(markets,now,online){
  const setups=markets.map(m=>paperEligibility(state,m,now,online));
- observeSetups(journal,setups,now);if(!$('opportunity-panel').hidden)table('opportunity-journal',journal.events.slice(0,20).map(x=>[new Date(x.at).toISOString().slice(11,19),x.coin,x.event,x.reason]));
+ observeSetups(journal,setups,now);updateArchive(now);if(!$('opportunity-panel').hidden)table('opportunity-journal',journal.events.slice(0,20).map(x=>[new Date(x.at).toISOString().slice(11,19),x.coin,x.event,x.reason]));
  const count=setups.filter(x=>x.status==='PAPER ELIGIBLE').length;
  $('opportunity-summary').textContent=!online?'FEED OFFLINE · no current setups':count?`${count} eligible paper setup${count===1?'':'s'} · paper research only`:setups.some(x=>x.status==='BLOCKED')?'MARKET WATCH · portfolio blocked':'NO SETUP · waiting for qualifying market conditions';
  table('opportunities',setups.map(x=>[x.coin+'-PERP',x.status,formatQuote(x.entry),formatQuote(x.stop),formatQuote(x.target),x.reason]));
