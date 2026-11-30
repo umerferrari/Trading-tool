@@ -1,0 +1,5 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {newJournal,observeSetups} from './opportunity-journal.mjs';
+const x={coin:'BTC',candle:60000,status:'BLOCKED',reason:'Paused',entry:100,stop:99,target:102};
+test('journal records detection and transition without duplicate events',()=>{const j=newJournal();observeSetups(j,[x],120000);observeSetups(j,[x],121000);assert.equal(j.events.length,1);observeSetups(j,[{...x,status:'PAPER ELIGIBLE',reason:'Pass'}],122000);assert.equal(j.events.length,2);assert.equal(j.events[0].event,'PAPER ELIGIBLE');assert.equal(j.events[0].firstSeen,120000);});
+test('lost condition expires and new candle has separate identity',()=>{const j=newJournal();observeSetups(j,[x],120000);observeSetups(j,[{...x,status:'WAIT',reason:'No depth'}],121000);assert.equal(j.events[0].event,'EXPIRED');assert.equal(j.active.BTC,undefined);observeSetups(j,[{...x,candle:120000}],180000);assert.notEqual(j.events[0].id,j.events[2].id);});
+test('expired setups do not resurrect',()=>{const j=newJournal();observeSetups(j,[x],240000);assert.equal(j.events.length,0);});
