@@ -9,6 +9,20 @@ export function quoteFill(levels,quantity){
  let remaining=quantity,total=0;for(const x of levels){if(!Number.isFinite(x.px)||x.px<=0||!Number.isFinite(x.sz)||x.sz<=0)return null;const take=Math.min(remaining,x.sz);total+=take*x.px;remaining-=take;if(remaining<=quantity*1e-10)break;}
  return remaining<=quantity*1e-10&&Number.isFinite(total)?{total,avg:total/quantity,fee:total*FEE}:null;
 }
+// Single source of truth for scanner and paper entries. Rules are illustrative, not ML predictions.
+export function scanSetup(s,m,now,connected){
+ const reject=reason=>({coin:m.coin,status:'WAIT',reason,entry:null,stop:null,target:null,quote:null,quantity:null,candle:null});
+ if(!connected||!m.valid||!Number.isFinite(m.spread))return reject('Fresh mid and book required');
+ const closed=(s.candles[m.coin]||[]).filter(c=>c.t+60000<=now),t=closed.at(-1)?.t;
+ if(!Number.isFinite(t)||t<now-180000||!Number.isFinite(m.mom))return reject('Need six contiguous closed candles');
+ if(m.mom<=.002)return reject('5m momentum not above +0.20%');
+ if(m.spread>20)return reject('Spread above 20 bp');
+ if(!(m.imbalance>0))return reject('Bid notional imbalance not positive');
+ const b=s.books[m.coin],quantity=250/b.ask,q=quoteFill(b.asks,quantity);
+ if(!q||q.avg/b.ask-1>.002||q.total+q.fee>251)return reject('Insufficient depth or cost limit');
+ const cost=q.total+q.fee;
+ return {coin:m.coin,status:'LONG WATCH',reason:'Momentum, spread, imbalance and depth pass',entry:q.avg,stop:cost*.99/(quantity*(1-FEE)),target:cost*1.02/(quantity*(1-FEE)),quote:q,quantity,candle:t};
+}
 export function paperSnapshot(p,s,now,connected){
  let equity=p.cash,exposure=0,stale=false;const positions=[];
  for(const [coin,v] of Object.entries(p.positions)){const b=s.books[coin];const q=connected&&isFresh(b?.at,now)&&isFresh(s.mids[coin]?.at,now)?quoteFill(b.bids,v.quantity):null;const mark=q?q.total-q.fee:null;if(mark===null)stale=true;else{equity+=mark;exposure+=mark;}positions.push({...v,coin,mark,pnl:mark===null?null:mark-v.cost});}
@@ -32,8 +46,8 @@ export function paperTick(p,s,now,connected){
  p.status='PAPER ACTIVE · no real orders';
  // Illustrative momentum screen, not a trained model or verified edge. Each market considered once per closed candle.
  for(const m of markets){const cs=(s.candles[m.coin]||[]).filter(c=>c.t+60000<=now);const t=cs.at(-1)?.t;if(!Number.isFinite(t)||t<now-180000||t<=(p.last[m.coin]??-1)||m.mom===null)continue;p.last[m.coin]=t;
-  if(p.positions[m.coin]||Object.keys(p.positions).length>=3||m.mom<=.002||m.spread>20||!(m.imbalance>0))continue;
-  const b=s.books[m.coin],quantity=250/b.ask,q=quoteFill(b.asks,quantity);if(!q||q.total+q.fee>p.cash||q.avg/b.ask-1>.002||q.total+q.fee>251)continue;
+  if(p.positions[m.coin]||Object.keys(p.positions).length>=3)continue;
+  const setup=scanSetup(s,m,now,connected),q=setup.quote,quantity=setup.quantity;if(!q||q.total+q.fee>p.cash)continue;
   const cost=q.total+q.fee;p.cash-=cost;p.positions[m.coin]={id:p.nextId++,quantity,cost,entry:q.avg,opened:now};event(p,`PAPER entry ${m.coin}`,now);
  }
  return paperSnapshot(p,s,now,connected);
