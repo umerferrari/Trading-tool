@@ -78,6 +78,19 @@ def main():
             page.wait_for_function("document.querySelector('#model-status').textContent.includes('Invalid report')")
             page.locator('#model-clear').click()
             assert page.locator('#model-status').inner_text() == 'No report loaded'
+            page.locator('#inference-file').set_input_files({'name':'invalid.json','mimeType':'application/json','buffer':b'{}'})
+            page.wait_for_function("document.querySelector('#inference-status').textContent.includes('Invalid')")
+            page.locator('#inference-clear').click()
+            assert page.locator('#inference-status').inner_text()=='No snapshot loaded'
+            page.locator('#paper-start').click()
+            page.wait_for_function("document.querySelector('#paper-status').textContent.includes('PAPER ACTIVE')")
+            page.locator('#paper-pause').click()
+            assert 'PAUSED' in page.locator('#paper-status').inner_text()
+            with page.expect_download() as paper_dl:
+                page.locator('#paper-export').click()
+            assert paper_dl.value.suggested_filename == 'ferrari-paper-session.json'
+            page.locator('#paper-halt').click()
+            assert page.locator('#paper-start').is_disabled()
             page.locator('#coin').select_option('ETH')
             assert 'ETH' in page.locator('#snapshot').inner_text()
             page.set_viewport_size({'width': 390, 'height': 844})
