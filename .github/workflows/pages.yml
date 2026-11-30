@@ -2,8 +2,10 @@ name: public-market-pages
 on:
   push:
     branches: [main]
-    paths: ['docs/**', '.github/workflows/pages.yml']
+    paths: ['docs/**', '.github/workflows/pages.yml', 'public_research.py', 'advanced.py', 'research.py', 'market_history.py', 'requirements-research.txt', 'tests/live_browser.py']
   workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * *"
 permissions:
   contents: read
   pages: write
@@ -27,6 +29,14 @@ jobs:
       - run: node --check docs/model-view.mjs
       - run: node --check docs/paper-view.mjs
       - run: node --check docs/inference-view.mjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install open-source research dependencies
+        continue-on-error: true
+        run: python -m pip install -r requirements-research.txt
+      - name: Generate historical public research or explicit unavailable status
+        run: python public_research.py --output docs/public-research.json
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
