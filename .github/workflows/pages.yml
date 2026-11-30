@@ -37,14 +37,26 @@ jobs:
           python -m pip install playwright==1.57.0
           python -m playwright install --with-deps chromium
       - name: Pre-deployment browser acceptance
+        env:
+          QA_EVIDENCE_DIR: qa-evidence
         run: python tests/browser_smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-fixture-evidence
+          path: qa-evidence
+          if-no-files-found: warn
+          retention-days: 14
       - name: Install open-source research dependencies
         continue-on-error: true
         run: python -m pip install -r requirements-research.txt
       - name: Generate historical public research or explicit unavailable status
-        run: python public_research.py --output docs/public-research.json
+        run: |
+          for coin in BTC ETH SOL HYPE AVAX; do
+            python public_research.py --coin "$coin" --output "docs/public-research-$coin.json"
+          done
       - name: Stamp exact source revision
-        run: python -c 'import json, os; from pathlib import Path; Path("docs/release.json").write_text(json.dumps({"commit":os.environ["GITHUB_SHA"],"release":"2.0-alpha.2"}))'
+        run: python -c 'import json, os; from pathlib import Path; Path("docs/release.json").write_text(json.dumps({"commit":os.environ["GITHUB_SHA"],"release":"2.0-alpha.3"}))'
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
