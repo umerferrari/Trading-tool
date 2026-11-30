@@ -1,4 +1,4 @@
-# Ferrari Quant Desk 2.0-alpha.1 — audit remediation register
+# Ferrari Quant Desk 2.0-alpha.2 — audit remediation register
 
 Baseline: ae3b38011d95b8ba9c09635e2e7e581f83c2e485. This is an incremental remediation candidate, not production acceptance. `Implemented` means source changed and applicable local tests pass; it does not imply real-world validation. `Partial` means some work done, further checks or features remain. `Open` means outstanding. External blockers are not waived. No real-money execution introduced.
 
@@ -14,7 +14,7 @@ Official references: [Hyperliquid subscriptions](https://hyperliquid.gitbook.io/
 | MD-06 | Implemented | preserve candle history on reconnect and merge backfill, clear live quotes |
 | MD-07 | Implemented | entire malformed book rejected; fixture regression |
 | MD-08 | Partial | bounded retained tape increased to 2,000; still not a complete flow archive |
-| MD-09 | Partial | selected trade event-to-receipt measurement, clock-dependent; p95 and soak missing |
+| MD-09 | Partial | selected-market retained-trade p50/p95 event-to-receipt; excludes negative clock offsets; real soak and exchange-to-screen measurements pending |
 | MD-10 | Open | metadata-driven quote precision |
 | UX-01 | Implemented | seven distinct workspaces with hidden inactive sections |
 | UX-02 | Implemented | workspace switches replace anchor scroll |
@@ -24,25 +24,25 @@ Official references: [Hyperliquid subscriptions](https://hyperliquid.gitbook.io/
 | UX-06 | Partial | history and reconciliation loading states; comprehensive skeleton/error design pending |
 | UX-07 | Partial | responsive workspace layout; wide tables still scroll |
 | UX-08 | Partial | separated research from overview; copy review pending |
-| UX-09 | Open | dedicated sortable watchlist |
+| UX-09 | Implemented | sortable five-market watchlist with market selection; local source and fixture test coverage; browser verification pending |
 | UX-10 | Open | configurable layouts |
 | UX-11 | Partial | refined common CSS; full design system missing |
 | UX-12 | Open | structured model report visualization |
 | CH-01 | Open | mature chart package installation blocked by npm DNS; custom canvas retained |
 | CH-02 | Implemented | price and UTC time axes |
-| CH-03 | Open | crosshair/OHLC hover |
-| CH-04 | Open | zoom/pan |
-| CH-05 | Open | multiple timeframes |
+| CH-03 | Implemented | gap-aware crosshair and OHLC/volume detail, source plus fixture controls; browser verification pending |
+| CH-04 | Implemented | keyboard/button pan, zoom and reset within retained history; browser verification pending |
+| CH-05 | Implemented | 1m, 5m and 15m complete UTC-aligned aggregation, gap and partial-bucket tests; bounded to retained history |
 | CH-06 | Implemented | volume bars |
 | CH-07 | Implemented | time-proportional x coordinates preserve gaps |
-| CH-08 | Open | setup overlays |
-| CH-09 | Open | DPR-aware sizing |
+| CH-08 | Partial | paper-setup entry/stop/target overlays when within chart price range; browser QA pending |
+| CH-09 | Implemented | DPR-aware chart canvas and ResizeObserver; other canvases remain unchanged; browser verification pending |
 | CH-10 | Partial | candle redraw only when data changes; other visible charts remain periodic |
 | TR-01 | Open | scanner heuristic, not ML |
 | TR-02 | Open | short strategy not implemented |
 | TR-03 | Implemented | eligibility includes paused/halt, global feed, positions, candle, cash and loss gates |
-| TR-04 | Open | durable opportunity creation/expiry lifecycle |
-| TR-05 | Open | opportunity performance ledger |
+| TR-04 | Partial | bounded session observation journal detects, transitions and expires setups; export supported; persistent ledger pending |
+| TR-05 | Partial | session lifecycle export only; no historical outcome scoring or profit claim |
 | TR-06 | Open | fixed stop/target remains |
 | TR-07 | Open | volatility-adjusted strategy |
 | TR-08 | Open | multi-timeframe confirmation |
@@ -78,3 +78,7 @@ Official references: [Hyperliquid subscriptions](https://hyperliquid.gitbook.io/
 ## Verification
 
 Local: 75 Python + 60 Node tests passed (135 total), Python and JS compilation. Live HTTP/exchange requests failed DNS resolution, browser test blocked by missing Playwright Chromium binary. npm registry lookup failed DNS, so no new chart library introduced. No claim of simultaneous price equality, observed performance gains, current deployment, profitability or independent security assurance. Remote Pages workflow must pass predeploy fixture tests, then exact release stamp, live browser and REST acceptance. If remote browser gate fails, prior public deployment remains unchanged.
+
+## Alpha 2 verification
+
+Local 75 Python + 68 JavaScript = 143 passing tests. New unit cases verify OHLCV aggregation, incomplete bucket rejection, retained time windows, gap-aware hover, latency filtering, setup lifecycle and expiry. Browser smoke and deployed-site test scripts include new chart and watchlist controls. Bundled Playwright Chromium is unavailable; system Chromium launched but navigation to loopback failed with ERR_BLOCKED_BY_ADMINISTRATOR. npm registry DNS still fails EAI_AGAIN; retained custom canvas is not Lightweight Charts. Public website and exchange REST DNS requests still fail. No external acceptance, real TradingView parity, independently validated strategy edge, continuous hosting or independent audit established.
