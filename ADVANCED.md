@@ -33,3 +33,16 @@ Copy `deploy/quant-paper.service`, `deploy/quant-research.service`, `deploy/quan
 ## Security and acceptance boundaries
 
 Internal review: no wallet secrets, signing, withdrawal or exchange write code in these new modules; finite-data and ordering validation, artifact checks, fixed chronological splits, constrained allocation, loopback recommendation, least-privilege CI permissions. This is not an independent security audit. Dependency advisories, SBOM, supply chain review, host hardening, restore drills, live feed verification and production monitoring remain external gates. Do not enable actual trading until an independently validated strategy, risk policy, authorized eligible account and tested execution infrastructure exist.
+
+
+## v0.8: paired comparison, execution research and browser report viewer
+
+`challenger.py --champion <candidate-dir> --challenger <candidate-dir> --csv <extended.csv>` loads two frozen artifacts from the same original data and declared provenance, scores both on identical appended labeled observations, and reports the paired Brier difference, a deterministic illustrative block-bootstrap interval and fixed-notional net outcomes under identical assumed cost. At least 60 new labels are required. Candidates are never promoted. Original timestamp/market identity must be verified independently (price hash and provenance string are not proof). The bootstrap does not adjust for multiple comparisons or all serial dependence. Candidate artifacts must be trusted local files.
+
+`execution_lab.passive_replay` adds a single passive order approximation: visible best-level queue ahead, exact-price opposing aggressor trades, expiry and assumed fees. Ignores cancellations, price-through, own impact, exchange priority and hidden liquidity. `funding_cashflow` accounts for explicit supplied funding events and fixed signed quantity; no inferred events, liquidation or margin simulation. Use only as conservative research estimates.
+
+The public website now has a Model Research Workspace: select a local `report.json` produced by `advanced.py` or `research_cycle.py`. The parser verifies schema and recalculates research gates; the browser displays provenance, Brier scores, calibration error, disagreement, threshold, cost and holdout metrics without uploading files. It cannot verify a report's truth or run inference. Never interpret an imported report as real-time model output. No order capability is introduced.
+
+Run `python -m unittest -v test_challenger test_execution_lab` and `node --test docs/*.test.mjs`. The Pages workflow now includes `tests/live_browser.py` after deployment, which checks the deployed URL and real public feeds with Playwright without WebSocket fixtures, market selection, candle/trade arrival, report rejection, mobile width, export, reconnect and browser errors. GitHub-hosted execution is not an always-on backend. Check the actual workflow results before claiming the live checks pass.
+
+Still required: real-data training and untouched forward validation, market/time provenance strengthening, integrated authenticated paper backend UI, independently assessed execution model and security, host deployment/uptime, and read-only testnet connectivity. No testnet order or real-money order support in this release.
