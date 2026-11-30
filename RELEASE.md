@@ -31,3 +31,8 @@ The release includes per-market freshness, strict sorted uncrossed books, finite
 - No actual orders or testnet order interface; no unattended mainnet trading. Exchange eligibility, regulatory compliance, capital and separate user authorization would be needed before any future live execution.
 
 The independent deployment gates and remaining scope must not be relabeled as completed merely because offline tests pass.
+
+## v0.6 browser analytics
+
+The public observatory now adds per-market freshness and candle gaps, hypothetical displayed-depth sweep costs, time-aligned return correlations, observed one-minute volatility and local JSON export. No trading signals or order execution. A book sweep is a static estimate, not a fill guarantee; it excludes fees and latency. Correlations and volatility need at least ten contiguous closed return observations; the website retains only session data. Both Pages and offline CI now run all JavaScript test files.
+The separate `browser-fixture` job uses Playwright and Chromium with intercepted WebSocket messages, including mobile width, export and reconnect. This is not a test of live exchange connectivity. The Pages workflow now has a separate post-deploy `external-smoke` job for public REST and website HTML checks. Neither new GitHub job is considered passed until its actual status is checked.
