@@ -37,6 +37,10 @@ def main():
             assert coin in page.locator('#snapshot').inner_text()
         page.locator('#coin').select_option('BTC')
         assert page.locator('#watchlist tr').count()==5
+        wait_dom(page, "document.querySelector('#chart-engine').value==='professional' && document.querySelector('#pro-chart canvas')!==null", timeout=30000)
+        page.locator('#chart-period').select_option('5')
+        wait_dom(page, "document.querySelector('#pro-chart-detail').textContent.includes('BTC ·')", timeout=90000)
+        page.locator('#chart-engine').select_option('canvas')
         page.locator('#chart-period').select_option('5')
         wait_dom(page, "document.querySelector('#chart-detail').textContent.includes('BTC ·')", timeout=90000)
         page.locator('#chart-in').click()
