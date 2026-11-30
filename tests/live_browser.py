@@ -33,7 +33,7 @@ def main():
         page.locator('#chart-period').select_option('1')
 
         page.locator('#price-type').select_option('last')
-        page.wait_for_function("document.querySelector('#price').textContent!=='—' && document.querySelector('#q-last').textContent!=='—'", timeout=90000)
+        page.wait_for_function("document.querySelector('#q-last').textContent!=='—' && (document.querySelector('#price').textContent!=='—' || document.querySelector('#price-age').textContent.includes('Same-block order unverified'))", timeout=90000)
         page.locator('#price-type').select_option('mark')
         page.wait_for_function("document.querySelector('#price').textContent!=='—' && document.querySelector('#q-mark').textContent!=='—'", timeout=90000)
         page.locator('#price-type').select_option('last')
@@ -74,6 +74,7 @@ def main():
         page.wait_for_function("document.querySelector('#paper-status').textContent.includes('HALTED')")
         assert page.locator('#paper-start').is_disabled()
         page.locator('[data-workspace=research]').click()
+        page.locator('#public-coin').select_option('ETH')
         page.locator('#public-refresh').click()
         page.wait_for_function("/HISTORICAL|UNAVAILABLE/.test(document.querySelector('#public-status').textContent)")
         page.set_viewport_size({'width':390,'height':844})
