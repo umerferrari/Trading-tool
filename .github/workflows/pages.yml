@@ -36,9 +36,12 @@ jobs:
         run: |
           python -m pip install playwright==1.57.0
           python -m playwright install --with-deps chromium
+      - name: Build self-hosted professional chart bundle
+        run: bash scripts/vendor-chart.sh
       - name: Pre-deployment browser acceptance
         env:
           QA_EVIDENCE_DIR: qa-evidence
+          REQUIRE_PRO_CHART: '1'
         run: python tests/browser_smoke.py
       - uses: actions/upload-artifact@v4
         if: always()
