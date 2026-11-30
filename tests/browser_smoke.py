@@ -74,6 +74,10 @@ def main():
             assert dl.value.suggested_filename == 'ferrari-quant-research.json'
             data = json.loads(Path(dl.value.path()).read_text())
             assert data['notional'] == 50000 and len(data['markets']) == 5
+            page.locator('#model-file').set_input_files({'name':'invalid.json','mimeType':'application/json','buffer':b'{}'})
+            page.wait_for_function("document.querySelector('#model-status').textContent.includes('Invalid report')")
+            page.locator('#model-clear').click()
+            assert page.locator('#model-status').inner_text() == 'No report loaded'
             page.locator('#coin').select_option('ETH')
             assert 'ETH' in page.locator('#snapshot').inner_text()
             page.set_viewport_size({'width': 390, 'height': 844})
