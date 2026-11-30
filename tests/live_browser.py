@@ -19,8 +19,17 @@ def main():
         for coin in COINS:
             page.locator('#coin').select_option(coin)
             page.wait_for_function("document.querySelector('#status').textContent.includes('LIVE MIDS / BOOK LIVE')", timeout=45000)
+            page.locator('#price-type').select_option('mid')
             assert page.locator('#price').inner_text() not in ('—','')
+            assert coin+'USDC.P' in page.locator('#tv-symbol').get_attribute('href')
+            assert page.locator('#opportunities tr').count()==5
             assert coin in page.locator('#snapshot').inner_text()
+        page.locator('#coin').select_option('BTC')
+        page.locator('#price-type').select_option('last')
+        page.wait_for_function("document.querySelector('#price').textContent!=='—' && document.querySelector('#q-last').textContent!=='—'", timeout=90000)
+        page.locator('#price-type').select_option('mark')
+        page.wait_for_function("document.querySelector('#price').textContent!=='—' && document.querySelector('#q-mark').textContent!=='—'", timeout=90000)
+        page.locator('#price-type').select_option('last')
         # Real public trade tape and candle stream must arrive, not synthetic fixtures.
         page.wait_for_function("document.querySelectorAll('#tape tr').length>0", timeout=90000)
         page.wait_for_function("[...document.querySelectorAll('#quality tr')].every(r=>r.cells[3].textContent!=='—')", timeout=90000)
