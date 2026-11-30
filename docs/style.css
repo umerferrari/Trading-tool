@@ -3,3 +3,7 @@
 .matrix td:not(:first-child),.matrix th:not(:first-child){text-align:center}.matrix td.corr-positive{background:#174331;color:#8af0bf}.matrix td.corr-negative{background:#55232a;color:#ff9ca7}.matrix td.corr-neutral{background:#35251b;color:var(--amber)}.block-note{display:block;margin-top:8px}button:disabled{opacity:.45;cursor:not-allowed}#notional{margin:0 0 8px}.card{scrollbar-color:#71412b #20110e}table{font-variant-numeric:tabular-nums}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 
 #model-file{max-width:100%;margin:8px 0;color:var(--text);font:inherit}#model-status{color:var(--amber);overflow-wrap:anywhere}.model-table td{white-space:normal;overflow-wrap:anywhere}.model-table{table-layout:fixed}.model-table td:first-child{width:42%;color:#bfa590}
+
+.paper-controls{display:flex;flex-wrap:wrap;gap:6px}#paper-status{color:var(--amber)}#paper-events{white-space:pre-wrap;overflow-wrap:anywhere;color:#bfa590}h3{font-size:12px;color:#bfa590}#paper-halt{border-color:var(--red);color:var(--red)}
+
+#inference-file{max-width:100%;margin:8px 0;font:inherit}#inference-status{color:var(--amber)}#inference-data{white-space:pre-wrap;overflow-wrap:anywhere}
