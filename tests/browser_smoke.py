@@ -94,6 +94,12 @@ def main():
             wait_dom(page, "document.querySelector('#q-mark').textContent==='100.25' && document.querySelector('#q-last').textContent==='100'")
             assert page.locator('#price').inner_text()=='100'
             assert page.locator('#watchlist tr').count()==5
+            if os.environ.get('REQUIRE_PRO_CHART') == '1':
+                wait_dom(page, "document.querySelector('#chart-engine').value==='professional' && document.querySelector('#pro-chart canvas')!==null")
+                page.locator('#chart-period').select_option('5')
+                wait_dom(page, "document.querySelector('#pro-chart-detail').textContent.includes('BTC ·')")
+                page.locator('#chart-engine').select_option('canvas')
+                assert page.locator('#candle').is_visible()
             if evidence:
                 page.screenshot(path=str(evidence/'overview-desktop.png'), full_page=True)
             page.locator('#watchlist button[data-coin=ETH]').click()
