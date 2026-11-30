@@ -1,0 +1,6 @@
+// SPDX-License-Identifier: MIT
+import {parseInference,inferenceStatus} from './inference.mjs';
+const $=id=>document.getElementById(id);let snapshot=null,version=0,invalid=false;
+function render(){const x=snapshot,status=inferenceStatus(x);$('inference-status').textContent=invalid?'Invalid inference snapshot':status;$('inference-data').textContent=x?`${x.market} / ${x.interval}\nClosed: ${new Date(x.closed_at_ms).toISOString()}\nTarget: ${new Date(x.target_close_ms).toISOString()}\nCandidate probability up: ${status.startsWith('IMPORTED')?(x.probability_up*100).toFixed(2)+'%':'—'}\nModel disagreement: ${status.startsWith('IMPORTED')?(x.disagreement*100).toFixed(2)+'%':'—'}\nResearch gates: ${x.research_gates_passed?'passed / not approved':'not passed'}`:'';}
+$('inference-file').onchange=async e=>{const v=++version;const f=e.target.files?.[0];snapshot=null;invalid=false;render();try{if(!f||f.size>50000)throw Error();const x=parseInference(await f.text());if(v===version)snapshot=x;}catch{if(v===version)invalid=true;}if(v===version)render();};
+$('inference-clear').onclick=()=>{version++;snapshot=null;invalid=false;$('inference-file').value='';render();};setInterval(render,1000);render();
