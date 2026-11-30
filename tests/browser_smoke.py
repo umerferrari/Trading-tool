@@ -65,6 +65,7 @@ def main():
                 fixture(ws)
 
             page.route_web_socket('wss://api.hyperliquid.xyz/ws', route)
+            page.route('https://api.hyperliquid.xyz/info', lambda r: r.fulfill(status=503, headers={'access-control-allow-origin':'*'}, body='unavailable fixture'))
             page.goto('http://127.0.0.1:8871/')
             page.wait_for_function("document.querySelector('#status').textContent.includes('LIVE MIDS / BOOK LIVE')")
             page.wait_for_function("[...document.querySelectorAll('#quality tr')].filter(r=>r.textContent.includes('READY')).length===5")
@@ -75,8 +76,13 @@ def main():
             page.locator('#price-type').select_option('last')
             assert page.locator('#opportunities tr').count()==5
             assert 'WAIT' in page.locator('#opportunities').inner_text()
+            assert page.locator('#paper-panel').is_hidden()
+            page.locator('[data-workspace=paper]').click()
+            assert page.locator('#market-panel').is_hidden() and page.locator('#paper-panel').is_visible()
+            page.locator('[data-workspace=overview]').click()
             assert 'HYPERLIQUID%3ABTCUSDC.P' in page.locator('#tv-symbol').get_attribute('href')
             page.wait_for_function("document.querySelector('#corr tr td:nth-child(2)').textContent==='1'")
+            page.locator('[data-workspace=analytics]').click()
             page.locator('#notional').select_option('50000')
             assert '100%' in page.locator('#liquidity').inner_text()
             with page.expect_download() as dl:
@@ -84,6 +90,7 @@ def main():
             assert dl.value.suggested_filename == 'ferrari-quant-research.json'
             data = json.loads(Path(dl.value.path()).read_text())
             assert data['notional'] == 50000 and len(data['markets']) == 5
+            page.locator('[data-workspace=research]').click()
             page.locator('#model-file').set_input_files({'name':'invalid.json','mimeType':'application/json','buffer':b'{}'})
             page.wait_for_function("document.querySelector('#model-status').textContent.includes('Invalid report')")
             page.locator('#model-clear').click()
@@ -92,6 +99,7 @@ def main():
             page.wait_for_function("document.querySelector('#inference-status').textContent.includes('Invalid')")
             page.locator('#inference-clear').click()
             assert page.locator('#inference-status').inner_text()=='No snapshot loaded'
+            page.locator('[data-workspace=paper]').click()
             page.locator('#paper-start').click()
             page.wait_for_function("document.querySelector('#paper-status').textContent.includes('PAPER ACTIVE')")
             page.locator('#paper-pause').click()
@@ -102,15 +110,18 @@ def main():
             page.locator('#paper-halt').click()
             assert page.locator('#paper-start').is_disabled()
             page.reload()
+            page.locator('[data-workspace=paper]').click()
             page.wait_for_function("document.querySelector('#paper-status').textContent.includes('HALTED')")
             assert page.locator('#paper-start').is_disabled()
             second = page.context.new_page()
             second.route_web_socket('wss://api.hyperliquid.xyz/ws', fixture)
+            second.route('https://api.hyperliquid.xyz/info', lambda r: r.fulfill(status=503, headers={'access-control-allow-origin':'*'}, body='unavailable fixture'))
             second.goto('http://127.0.0.1:8871/')
             second.wait_for_function("document.querySelector('#paper-status').textContent.includes('locked by another tab')")
             assert second.locator('#paper-start').is_disabled()
             second.close()
             page.wait_for_function("document.querySelector('#status').textContent.includes('LIVE MIDS / BOOK LIVE')")
+            page.locator('[data-workspace=overview]').click()
             page.locator('#coin').select_option('ETH')
             assert 'ETH' in page.locator('#snapshot').inner_text()
             page.set_viewport_size({'width': 390, 'height': 844})
