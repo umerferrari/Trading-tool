@@ -14,7 +14,7 @@ def main():
         page.on('pageerror', lambda e: errors.append(str(e)))
         response = page.goto(URL, wait_until='domcontentloaded', timeout=60000)
         assert response and response.ok, 'Website did not return HTTP success'
-        page.locator('#model-file').wait_for(timeout=15000)
+        page.locator('[data-workspace=research]').wait_for(timeout=15000)
         page.wait_for_function("document.querySelector('#status').textContent.includes('LIVE MIDS / BOOK LIVE')", timeout=90000)
         for coin in COINS:
             page.locator('#coin').select_option(coin)
@@ -30,15 +30,20 @@ def main():
         page.locator('#price-type').select_option('mark')
         page.wait_for_function("document.querySelector('#price').textContent!=='—' && document.querySelector('#q-mark').textContent!=='—'", timeout=90000)
         page.locator('#price-type').select_option('last')
+        page.locator('#reconcile-now').click()
+        page.wait_for_function("document.querySelector('#reconcile-status').textContent.includes('OVERLAP MATCH')", timeout=30000)
+        page.wait_for_function("document.querySelector('#history-status').textContent.includes('5/5 markets')", timeout=30000)
         # Real public trade tape and candle stream must arrive, not synthetic fixtures.
         page.wait_for_function("document.querySelectorAll('#tape tr').length>0", timeout=90000)
         page.wait_for_function("[...document.querySelectorAll('#quality tr')].every(r=>r.cells[3].textContent!=='—')", timeout=90000)
+        page.locator('[data-workspace=analytics]').click()
         page.locator('#notional').select_option('1000')
         with page.expect_download() as download:
             page.locator('#export').click()
         with open(download.value.path(), encoding='utf-8') as f:
             result = json.load(f)
         assert result['notional']==1000 and len(result['markets'])==5
+        page.locator('[data-workspace=research]').click()
         page.locator('#model-file').set_input_files({'name':'invalid.json','mimeType':'application/json','buffer':b'{}'})
         page.wait_for_function("document.querySelector('#model-status').textContent.includes('Invalid report')")
         page.locator('#model-clear').click()
@@ -47,6 +52,7 @@ def main():
         page.wait_for_function("document.querySelector('#inference-status').textContent.includes('Invalid')")
         page.locator('#inference-clear').click()
         assert page.locator('#inference-status').inner_text()=='No snapshot loaded'
+        page.locator('[data-workspace=paper]').click()
         page.locator('#paper-start').click()
         page.wait_for_function("document.querySelector('#paper-status').textContent.includes('PAPER ACTIVE')")
         page.locator('#paper-pause').click()
@@ -57,8 +63,10 @@ def main():
         page.locator('#paper-halt').click()
         assert page.locator('#paper-start').is_disabled()
         page.reload()
+        page.locator('[data-workspace=paper]').click()
         page.wait_for_function("document.querySelector('#paper-status').textContent.includes('HALTED')")
         assert page.locator('#paper-start').is_disabled()
+        page.locator('[data-workspace=research]').click()
         page.locator('#public-refresh').click()
         page.wait_for_function("/HISTORICAL|UNAVAILABLE/.test(document.querySelector('#public-status').textContent)")
         page.set_viewport_size({'width':390,'height':844})
