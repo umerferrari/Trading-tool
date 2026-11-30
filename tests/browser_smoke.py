@@ -1,0 +1,95 @@
+"""Playwright fixture smoke test. No exchange connection or actual orders."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+import time
+from urllib.request import urlopen
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+COINS = ('BTC', 'ETH', 'SOL', 'HYPE', 'AVAX')
+
+
+def fixture(ws):
+    now = int(time.time() * 1000)
+    minute = now // 60000 * 60000
+
+    def receive(raw):
+        msg = json.loads(raw)
+        if msg.get('method') != 'subscribe':
+            return
+        sub = msg['subscription']
+        kind, coin = sub['type'], sub.get('coin')
+        if kind == 'allMids':
+            payload = {'mids': {c: '100' for c in COINS}}
+        elif kind == 'l2Book':
+            payload = {'coin': coin, 'time': now, 'levels': [
+                [{'px': '99', 'sz': '1000'}], [{'px': '101', 'sz': '1000'}]]}
+        elif kind == 'candle':
+            payload = [{'s': coin, 'i': '1m', 't': minute-(22-i)*60000,
+                        'o': 100+i, 'h': 103+i, 'l': 99+i, 'c': 101+i+(i % 2), 'v': 3}
+                       for i in range(22)]
+        elif kind == 'trades':
+            payload = [{'coin': coin, 'time': now, 'tid': 42, 'side': 'B', 'px': '100', 'sz': '2'}]
+        else:
+            raise AssertionError(f'Unexpected subscription: {kind}')
+        ws.send(json.dumps({'channel': kind, 'data': payload}))
+
+    ws.on_message(receive)
+
+
+def main():
+    proc = subprocess.Popen([sys.executable, '-m', 'http.server', '8871', '--bind', '127.0.0.1',
+                             '--directory', str(ROOT/'docs')])
+    try:
+        for _ in range(40):
+            try:
+                with urlopen('http://127.0.0.1:8871/', timeout=1):
+                    break
+            except OSError:
+                time.sleep(.1)
+        else:
+            raise RuntimeError('Fixture server not reachable')
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            page = browser.new_page(viewport={'width': 1440, 'height': 1000})
+            errors = []
+            page.on('pageerror', lambda err: errors.append(str(err)))
+            sockets = []
+
+            def route(ws):
+                sockets.append(ws)
+                fixture(ws)
+
+            page.route_web_socket('wss://api.hyperliquid.xyz/ws', route)
+            page.goto('http://127.0.0.1:8871/')
+            page.wait_for_function("document.querySelector('#status').textContent.includes('LIVE MIDS / BOOK LIVE')")
+            page.wait_for_function("[...document.querySelectorAll('#quality tr')].filter(r=>r.textContent.includes('READY')).length===5")
+            page.wait_for_function("document.querySelector('#corr tr td:nth-child(2)').textContent==='1'")
+            page.locator('#notional').select_option('50000')
+            assert '100%' in page.locator('#liquidity').inner_text()
+            with page.expect_download() as dl:
+                page.locator('#export').click()
+            assert dl.value.suggested_filename == 'ferrari-quant-research.json'
+            data = json.loads(Path(dl.value.path()).read_text())
+            assert data['notional'] == 50000 and len(data['markets']) == 5
+            page.locator('#coin').select_option('ETH')
+            assert 'ETH' in page.locator('#snapshot').inner_text()
+            page.set_viewport_size({'width': 390, 'height': 844})
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            sockets[-1].close()
+            page.wait_for_function("document.querySelector('#status').textContent==='DISCONNECTED'")
+            assert page.locator('#export').is_disabled()
+            page.locator('#reconnect').click()
+            page.wait_for_function("document.querySelector('#status').textContent.includes('LIVE MIDS / BOOK LIVE')")
+            assert not errors, errors
+            print('PASS: fixture data, analytics, export, mobile layout, disconnect, reconnect')
+            browser.close()
+    finally:
+        proc.terminate()
+        proc.wait()
+
+
+if __name__ == '__main__':
+    main()
