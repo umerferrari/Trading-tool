@@ -1,0 +1,16 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {closedReturns,volatility,correlation,sweep,feedHealth,researchSnapshot} from './analytics.mjs';
+import {createMarket} from './market.mjs';
+const now=1700000000000;
+const candles=Array.from({length:22},(_,i)=>({t:now-(22-i)*60000,c:100+i+(i%3)}));
+const book={at:now,bid:99,ask:101,bids:[{px:99,sz:10}],asks:[{px:101,sz:2},{px:102,sz:10}]};
+test('closed returns exclude unfinished candles',()=>{assert.equal(closedReturns([...candles,{t:now,c:500}],now).length,20);assert.deepEqual(closedReturns(candles,now),closedReturns([...candles,{t:now,c:500}],now));});
+test('returns reset on gap and stale last candle',()=>{const a=candles.filter((_,i)=>i!==18);assert.equal(closedReturns(a,now).length,2);assert.deepEqual(closedReturns(candles,now+300000),[]);});
+test('volatility requires sufficient observations',()=>{assert.equal(volatility([]),null);assert.equal(volatility(Array.from({length:10},()=>({r:1}))),0);assert.ok(volatility(closedReturns(candles,now))>0);});
+test('correlation is aligned by timestamp',()=>{const a=Array.from({length:12},(_,i)=>({t:i,r:i}));assert.ok(Math.abs(correlation(a,a)-1)<1e-12);assert.ok(Math.abs(correlation(a,a.map(x=>({...x,r:-x.r})))+1)<1e-12);assert.equal(correlation(a,a.map(x=>({...x,t:x.t+20}))),null);});
+test('constant series does not imply correlation',()=>{const a=Array.from({length:12},(_,i)=>({t:i,r:1}));assert.equal(correlation(a,a),null);});
+test('book sweep computes multi-level VWAP and impact',()=>{const a=sweep(book,'buy',304,now);assert.equal(a.complete,true);assert.equal(a.average,304/3);assert.ok(a.impactBps>100);const b=sweep(book,'sell',99,now);assert.equal(b.average,99);assert.ok(Math.abs(b.impactBps-100)<1e-8);});
+test('insufficient depth and stale books cannot claim full fill',()=>{const a=sweep(book,'buy',5000,now);assert.equal(a.complete,false);assert.equal(a.impactBps,null);assert.ok(a.coverage<1);assert.equal(sweep(book,'buy',100,now+21000),null);assert.equal(sweep(book,'buy',-1,now),null);});
+test('feed health separates missing data and bounded tape',()=>{const s=createMarket();assert.equal(feedHealth(s,'BTC',now).midAge,null);s.mids.BTC={at:now,price:100};s.books.BTC=book;s.trades.BTC=Array(500).fill({});assert.equal(feedHealth(s,'BTC',now).ready,true);assert.equal(feedHealth(s,'BTC',now).capped,true);assert.equal(feedHealth(s,'BTC',now+21000).ready,false);});
+test('snapshot without feed contains no fabricated analytics',()=>{const s=researchSnapshot(createMarket(),now);assert.equal(s.markets.length,5);assert.ok(s.markets.every(x=>x.volatility===null&&x.buy===null));assert.ok(s.correlations.flat().every(x=>x===null));});
+test('snapshot hides sweep when symbol mid is stale',()=>{const s=createMarket();s.books.BTC=book;s.mids.BTC={at:now-30000,price:100};assert.equal(researchSnapshot(s,now).markets[0].buy,null);});
