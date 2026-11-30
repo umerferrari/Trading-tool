@@ -25,6 +25,13 @@ def main():
             assert page.locator('#opportunities tr').count()==5
             assert coin in page.locator('#snapshot').inner_text()
         page.locator('#coin').select_option('BTC')
+        assert page.locator('#watchlist tr').count()==5
+        page.locator('#chart-period').select_option('5')
+        page.wait_for_function("document.querySelector('#chart-detail').textContent.includes('BTC ·')", timeout=90000)
+        page.locator('#chart-in').click()
+        page.locator('#chart-reset').click()
+        page.locator('#chart-period').select_option('1')
+
         page.locator('#price-type').select_option('last')
         page.wait_for_function("document.querySelector('#price').textContent!=='—' && document.querySelector('#q-last').textContent!=='—'", timeout=90000)
         page.locator('#price-type').select_option('mark')
