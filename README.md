@@ -48,3 +48,17 @@ The `docs/` site connects directly from a browser to the public Hyperliquid WebS
 Local run: `python -m http.server 8080 --bind 127.0.0.1 --directory docs`, then open http://127.0.0.1:8080. Node 22 tests: `node --test docs/market.test.mjs` and `node --check docs/ui.mjs`. Live exchange availability and browser rendering require a network-enabled environment.
 
 Free public GitHub Pages deployment: in repository Settings > Pages, set Source to GitHub Actions, then run the `public-market-pages` workflow. Expected project URL after successful deployment: https://umerferrari.github.io/Trading-tool/. GitHub Pages only serves static files; do not expose the local Python server. Verify a successful workflow and live data status before treating the website as deployed. No real-money functionality, trained AI models, or profitable edge is claimed.
+
+
+## v0.4 offline model research
+
+Run the dependency-free, regularized logistic-regression baseline against a recorded database or a CSV with `timestamp,price` columns (one market, ascending epoch timestamps, preferably equally spaced samples).
+
+```sh
+python research.py --db data/public.sqlite3 --mode public --coin BTC
+python research.py --csv samples.csv --train 120 --test 40 --cost-bps 12
+python -m unittest -v test_research test_quantlab
+node --test docs/market.test.mjs
+```
+
+The report uses rolling chronological training windows, a one-sample embargo for next-step labels, disjoint test windows and train-only feature scaling. It includes Brier score versus the training base rate, direction accuracy, fixed-notional simulated round-trip results after an assumed cost, and drawdown. It is an offline evaluation, not a capital-funded portfolio simulation. No model is automatically promoted or used for live trading. Costs are illustrative, not current exchange fees; gaps or unequal sampling change the meaning of the horizon. No profitability claims can be inferred from the synthetic unit tests. Real historical data, additional execution modeling, out-of-sample acceptance criteria and live endpoint validation remain necessary.
