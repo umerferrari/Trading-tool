@@ -54,3 +54,5 @@ UX-06, UX-08 and TR-04 source-level closure staged following PR 25 exact accepta
 PR 28 candidate stages CH-08, PF-02, TR-05 and UX-07 functional closures based on accepted PR 26/27 evidence. QA-03/04/08, TR-09 and external dependency gates remain independently tracked. Pinned visual baseline must pass exact candidate and pre-deployment tests; independent approval is not claimed.
 
 PR 29 candidate stages CH-10 functional closure based on PR 28 visual regression and exact PR 27 deployment/profile. Actual authorized host, independent reference, physical/manual acceptance, prospective validation and security/testnet authorization remain outstanding. Local monitor/evidence packaging must pass candidate CI and does not establish uptime.
+
+PR 30 candidate: durable optional existing-host public trade archive and exact decimal reference reconciliation. MD-08, MD-01/QA-02 remain partial until independent coverage and authorized reference evidence exist. No persistent host provisioned.

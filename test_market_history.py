@@ -27,4 +27,11 @@ class HistoryTests(unittest.TestCase):
         with self.assertRaises(ValueError): download('BTC','1m',501)
 
 
+    def test_decimal_preservation_and_conflicting_nearby_close(self):
+        from decimal import Decimal
+        a={**candle(0),'c':'100.000000000000000001'}
+        b={**a,'c':'100.000000000000000002'}
+        self.assertEqual(validate([a],'BTC','1m',0,60000,exact=True),[(60000,Decimal(a['c']))])
+        with self.assertRaises(ValueError):validate([a,b],'BTC','1m',0,60000)
+        with self.assertRaises(ValueError):validate([{**a,'t':0.1}],'BTC','1m',0,60000)
 if __name__=='__main__': unittest.main()
