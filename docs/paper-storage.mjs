@@ -18,7 +18,7 @@ export function decodeCheckpoint(raw){
  for(const [coin,v] of Object.entries(p.positions)){
   if(!COINS.includes(coin)||!obj(v)||!id(v.id)||seen.has(v.id)||v.id>=p.nextId||!pos(v.quantity)||!pos(v.cost)||v.cost>251||!pos(v.entry)||!stamp(v.opened)||!near(v.cost,v.quantity*v.entry*1.0005))throw Error('Invalid position');
   if(v.policy!==undefined||v.risk!==undefined||v.reward!==undefined){
-   if(v.policy!==policy||!pos(v.risk)||v.risk<.003||v.risk>.01||!near(v.reward,v.risk*2)||(policy==='baseline'&&v.risk!==.01))throw Error('Invalid frozen position policy');
+   if(v.policy!==policy||!pos(v.risk)||v.risk<.003||v.risk>.01||!pos(v.reward)||!near(v.reward,v.risk*2)||(policy==='baseline'&&v.risk!==.01))throw Error('Invalid frozen position policy');
   }else if(policy!=='baseline')throw Error('Missing frozen adaptive risk');
   seen.add(v.id);invested+=v.cost;
  }
