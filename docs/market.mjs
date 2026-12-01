@@ -61,6 +61,6 @@ export function priceQuotes(s,coin,now=Date.now(),connected=true){
  const m=s.mids[coin],b=s.books[coin],ctx=s.contexts[coin];
  const t=(s.trades[coin]||[]).filter(x=>x.t<=now).at(-1);
  const quote=(v,at)=>connected&&isFresh(at,now)&&Number.isFinite(v)&&v>0?{value:v,at}:null;
- const last=s.tradeFaults?.[coin]?null:quote(t?.px,t?.t);if(last){const same=(s.trades[coin]||[]).filter(x=>x.t===t.t).map(x=>x.px);last.ambiguous=same.some(x=>x!==t.px);last.range=[Math.min(...same),Math.max(...same)];last.received=last.ambiguous?null:t.received??null;if(last.ambiguous)last.value=null;}
+ const last=s.tradeFaults?.[coin]?null:quote(t?.px,t?.t);if(last){const same=(s.trades[coin]||[]).filter(x=>x.t===t.t).map(x=>x.px);last.ambiguous=same.some(x=>x!==t.px);last.range=[Math.min(...same),Math.max(...same)];last.received=same.length===1?t.received??null:null;if(last.ambiguous)last.value=null;}
  return {last,mid:quote(m?.price,m?.at),bid:quote(b?.bid,b?.at),ask:quote(b?.ask,b?.at),mark:quote(ctx?.mark,ctx?.at),oracle:quote(ctx?.oracle,ctx?.at)};
 }
