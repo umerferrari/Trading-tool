@@ -14,7 +14,7 @@ Official references: [Hyperliquid subscriptions](https://hyperliquid.gitbook.io/
 | MD-06 | Implemented | preserve candle history on reconnect and merge backfill, clear live quotes |
 | MD-07 | Implemented | entire malformed book rejected; fixture regression |
 | MD-08 | Partial | bounded retained tape increased to 2,000; still not a complete flow archive |
-| MD-09 | Partial | selected-market retained-trade p50/p95 event-to-receipt; excludes negative clock offsets; real soak and exchange-to-screen measurements pending |
+| MD-09 | Partial | Prior actual all-retained rolling p95 median 23,604.5ms. New diagnostics preserve all-event timing and separately qualify post-subscription events; fixture unit cases passed. Production repeat measurement and clock-aware exchange-to-screen evidence remain. |
 | MD-10 | Implemented | Metadata validates exact market szDecimals and displays permitted perpetual order-price precision. Actual mark/mid observations are not rounded into order ticks. Unit and remote browser fixture tests passed. |
 | UX-01 | Implemented | seven distinct workspaces with hidden inactive sections |
 | UX-02 | Implemented | workspace switches replace anchor scroll |
@@ -43,9 +43,9 @@ Official references: [Hyperliquid subscriptions](https://hyperliquid.gitbook.io/
 | TR-03 | Implemented | eligibility includes paused/halt, global feed, positions, candle, cash and loss gates |
 | TR-04 | Partial | Async IndexedDB archive stores up to 20 page runs and 250 transitions per run; browser persistence/restore acceptance and cross-run active setup recovery remain. |
 | TR-05 | Partial | Observed five-complete-minute forward close relative to detection quote, gaps unresolved; local tests passed. Not a fill, cost-adjusted outcome, stop/target result or verified edge. Browser acceptance pending. |
-| TR-06 | Open | fixed stop/target remains |
-| TR-07 | Open | volatility-adjusted strategy |
-| TR-08 | Open | multi-timeframe confirmation |
+| TR-06 | Implemented | Optional experimental paper policy computes cost-adjusted loss/target thresholds at entry and persists them; baseline remains selectable; fixture and threshold exit regression passed. No real order path. |
+| TR-07 | Implemented | Adaptive paper policy scales closed-minute volatility, bounded risk threshold and 2x target; frozen per-position parameters and malformed checkpoint rejection tested. No claim of profitability or guaranteed exit price. |
+| TR-08 | Implemented | Optional adaptive paper mode requires aligned complete closed 5m and 15m trends. Missing history blocks setup; directional context and eligibility tests passed. No validated edge. |
 | TR-09 | Open | independently established strategy edge; no such claim |
 | TR-10 | Partial | explicit portfolio rejection reasons; comprehensive feature explainability pending |
 | PF-01 | Implemented | incremental table cells in ui.mjs and paper-view.mjs |
@@ -53,7 +53,7 @@ Official references: [Hyperliquid subscriptions](https://hyperliquid.gitbook.io/
 | PF-03 | Implemented | Paper tick and analytics are separated; bounded Web Worker request queue and fallback; local regression tests pass. |
 | PF-04 | Partial | Retained tape flow uses cached sliding window on unchanged arrays; heatmap bins computed in one pass. New arrivals still replace arrays and force cache rebuild; full stream-index optimization remains. |
 | PF-05 | Partial | skip inactive empty portfolio transactions and unchanged checkpoint writes; clone/serialize active state still occurs |
-| PF-06 | Open | async persistence migration |
+| PF-06 | Implemented | Asynchronous IndexedDB checkpoint commits under document Web Lock; legacy migration, committed-write recovery, reload halt and second-tab protection passed in remote fixture. Browser storage remains local and can be evicted. |
 | PF-07 | Partial | Fixture navigation/long-task evidence collected; no long tasks observed in that capture. No prolonged production budget acceptance. |
 | PF-08 | Implemented | Web Worker analytics with bounded coalescing, stale-result invalidation, timeout and fallback; four focused local tests. |
 | BE-01 | Open | always-on host not provisioned |
@@ -70,7 +70,7 @@ Official references: [Hyperliquid subscriptions](https://hyperliquid.gitbook.io/
 | QA-02 | Partial | Deployed browser requires matching REST/WS trade overlap and 5/5 history; passed. Independent TradingView reference parity pending. |
 | QA-03 | Partial | 21 fixture screenshots reviewed and archived; no maintained screenshot regression baseline. |
 | QA-04 | Partial | 21 automated axe scans reported zero violations and no page overflow; 24 incomplete checks require manual review. |
-| QA-05 | Open | Bounded 60-sample live feed soak staged; full prolonged reliability/uptime acceptance remains. |
+| QA-05 | Partial | Real public feed 60/60 healthy samples across 60.397 seconds, zero recorded page errors and long tasks, persisted preference recovery passed. Not prolonged uptime; longer soak and fault recovery acceptance remain. |
 | QA-06 | Implemented | Predeployment fixture and axe gate passed; prior release actually deployed and tested. |
 | QA-07 | Implemented | Release stamp and exact expected commit verified on live run 46499781091; newer revision requires its own acceptance. |
 | QA-08 | Partial | Browser fixture screenshot and performance evidence collected; sustained device/live profiling still required. |
@@ -117,3 +117,11 @@ Scope: integrity failure handling, worker-based analytics, five-market historica
 - Added quote metadata validation (official Hyperliquid meta/tick rules), cached retained-trade aggregation, overview panel preferences and mobile opportunity layout. The rolling cache is incremental only when the retained array is unchanged. No new strategy approval or real orders.
 - Current source-level register: 25 implemented, 30 partial, 13 open (68). MD-10 and UX-10 move to implemented, and UX-07 retains its partial status; remaining subgates stay explicit. Post-merge live E2E and bounded 60-second soak are staged in this QA-only branch; not yet accepted at this document revision.
 - External requirements remain unchanged: persistent host and authorization, independent audit, authorized signed testnet acceptance, independent TradingView data, sustained prospective validation. No paid service or mainnet execution provisioned.
+
+## Adaptive paper remediation — December 1, 2026
+
+- [PR 6 live acceptance](https://github.com/umerferrari/Trading-tool/actions/runs/46589572950/job/142443790737): exact prior deployed revision, 60/60 healthy feed samples, zero recorded long tasks/page errors, saved layout recovery, actual public browser and read-only testnet checks passed. All retained event-to-receipt p95 median 23604.5 ms; replay and clock offsets may influence measurement. Not a sustained production uptime or latency guarantee.
+- [PR 7 browser regression](https://github.com/umerferrari/Trading-tool/actions/runs/46593698814): async IndexedDB migration and halt/reload recovery passed; merged as da7d1f6da957acda5db69e3d63a88c87ce913ab3.
+- [PR 8 browser and unit evidence](https://github.com/umerferrari/Trading-tool/actions/runs/46594391720): 99 JS and 91 Python regression tests passed across basic and advanced workflows (190 unique); remote fixture and serious/critical accessibility and overflow gates passed. [Advanced research](https://github.com/umerferrari/Trading-tool/actions/runs/46594391674), [security regression](https://github.com/umerferrari/Trading-tool/actions/runs/46594391713) passed. Merged as 316c9964c32b629e18eb5e87d756bb5231575725. Source-level statuses: 29 implemented, 31 partial, 8 open. Implementation is not independent production acceptance.
+- Baseline paper policy remains default; optional adaptive policy uses closed-candle volatility and aligned timeframes, with frozen entry thresholds, no real execution. Neither policy has validated strategy edge. Post-merge public E2E still requires exact-deployment evidence.
+- Remaining external gates: independently supplied TradingView reference, authorized persistent hosting, independent security audit, authorized signed testnet execution, sustained prospective research. No paid services or live financial orders provisioned.
