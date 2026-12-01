@@ -1,0 +1,9 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {COINS,createMarket,metrics} from './market.mjs';
+import {newPaper,scanSetup,eligibility,controlPaper,paperTick} from './paper.mjs';
+const now=1800000000000;
+function feed(){const s=createMarket();for(const c of COINS){s.mids[c]={at:now,price:100};s.books[c]={at:now,bid:99.95,ask:100.05,bids:[{px:99.95,sz:100}],asks:[{px:100.05,sz:10}]};s.candles[c]=Array.from({length:6},(_,i)=>({t:now-360000+i*60000,c:99+i*.2}));}return s;}
+test('trace stops at real failing market gate',()=>{const s=feed(),m=metrics(s,'BTC',now);const x=scanSetup(s,{...m,mom:.002},now,true);assert.equal(x.status,'WAIT');assert.equal(x.checks.at(-1).name,'5m momentum');assert.equal(x.checks.at(-1).pass,false);assert.equal(x.checks.at(-1).observed,.002);assert.ok(x.checks.slice(0,-1).every(g=>g.pass));assert.ok(!x.checks.some(g=>g.name==='Spread'));});
+test('paused portfolio has explicit evaluated blocker',()=>{const s=feed(),p=newPaper();const x=eligibility(p,s,metrics(s,'BTC',now),now,true);assert.equal(x.status,'BLOCKED');assert.equal(x.checks.at(-1).name,'Paper entry permission');assert.equal(x.checks.at(-1).observed,'Paused');assert.equal(x.checks.at(-1).pass,false);});
+test('eligible trace matches actual simulator entry conditions',()=>{const s=feed(),p=newPaper();controlPaper(p,'start',now);const x=eligibility(p,s,metrics(s,'BTC',now),now,true);assert.equal(x.status,'PAPER ELIGIBLE');assert.ok(x.checks.every(g=>g.pass));assert.equal(x.checks.at(-1).name,'Loss / ledger limit');paperTick(p,s,now,true);assert.equal(p.positions.BTC.entry,x.entry);});
+test('integrity fault short circuits even on otherwise healthy book',()=>{const s=feed();s.tradeFaults.BTC='Conflicting trade identity';const x=scanSetup(s,metrics(s,'BTC',now),now,true);assert.equal(x.checks.length,1);assert.equal(x.checks[0].pass,false);});
