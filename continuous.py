@@ -12,6 +12,7 @@ import time
 from market_history import COINS, INTERVALS, download
 from directional_validation import direction_report
 from prospective_quality import quality
+from model_explanation import explain, validate_explanation
 
 
 def validate_rows(rows, end, step):
@@ -31,6 +32,7 @@ class Ledger:
         with closing(self.connect()) as db, db:
             db.executescript('''CREATE TABLE IF NOT EXISTS config(id INTEGER PRIMARY KEY CHECK(id=1),coin TEXT NOT NULL,interval TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS predictions(closed INTEGER PRIMARY KEY,target INTEGER NOT NULL,generated INTEGER NOT NULL,model TEXT NOT NULL,price REAL NOT NULL,p REAL NOT NULL,baseline REAL NOT NULL,threshold REAL,cost REAL NOT NULL,realized REAL);
+            CREATE TABLE IF NOT EXISTS prediction_explanations(closed INTEGER PRIMARY KEY REFERENCES predictions(closed),payload TEXT NOT NULL);
             ''')
             db.execute('INSERT OR IGNORE INTO config VALUES(1,?,?)',(coin,interval))
             if db.execute('SELECT coin,interval FROM config').fetchone()!=(coin,interval): raise ValueError('Ledger market mismatch')
@@ -39,11 +41,19 @@ class Ledger:
         with closing(self.connect()) as db: return db.execute('SELECT 1 FROM predictions WHERE closed=?',(closed,)).fetchone() is not None
     def models(self):
         with closing(self.connect()) as db: return {r[0] for r in db.execute('SELECT DISTINCT model FROM predictions')}
-    def record(self, closed, generated, model, price, p, baseline, threshold, cost):
+    def record(self, closed, generated, model, price, p, baseline, threshold, cost, explanation=None):
         if closed<=0 or closed%self.step or not closed<=generated<closed+self.step or not math.isfinite(price) or price<=0 or not all(math.isfinite(x) and 0<=x<=1 for x in (p,baseline)) or (threshold is not None and not .5<threshold<1) or not math.isfinite(cost) or not 0<=cost<=1000 or not isinstance(model,str) or len(model)!=64:
             raise ValueError('Invalid prospective prediction')
+        clean=validate_explanation(explanation)
+        if explanation is not None and clean is None:raise ValueError('Invalid model explanation')
         with closing(self.connect()) as db, db:
             db.execute('INSERT INTO predictions VALUES(?,?,?,?,?,?,?,?,?,NULL)',(closed,closed+self.step,generated,model,price,p,baseline,threshold,cost))
+            if clean is not None:db.execute('INSERT INTO prediction_explanations VALUES(?,?)',(closed,json.dumps(clean,allow_nan=False)))
+    def explanation(self, closed, model):
+        with closing(self.connect()) as db:
+            row=db.execute('SELECT e.payload FROM prediction_explanations e JOIN predictions p ON p.closed=e.closed WHERE e.closed=? AND p.model=?',(closed,model)).fetchone()
+        try:return validate_explanation(json.loads(row[0])) if row else None
+        except (ValueError,TypeError):return None
     def resolve(self, rows):
         lookup=dict(rows)
         with closing(self.connect()) as db, db:
@@ -103,15 +113,18 @@ class Worker:
         mid,report,binding,a,b,cal=self.frozen
         snapshot=None
         if not self.ledger.has(end):
-            z=np.asarray([latest_features([p for _,p in rows])]);pa=float(a.predict_proba(z)[0,1]);pb=float(b.predict(z,num_threads=1)[0]);logits=cal['coefficient']*float(logit(np.array([(pa+pb)/2])).ravel()[0])+cal['intercept'];p=1/(1+math.exp(-max(-35,min(35,logits))));generated=self.clock()
+            z=np.asarray([latest_features([p for _,p in rows])]);pa=float(a.predict_proba(z)[0,1]);pb=float(b.predict(z,num_threads=1)[0]);logits=cal['coefficient']*float(logit(np.array([(pa+pb)/2])).ravel()[0])+cal['intercept'];p=1/(1+math.exp(-max(-35,min(35,logits))))
+            try:explanation=explain(a,b,z)
+            except Exception:explanation=None
+            generated=self.clock()
             if generated<end+self.step:
-                self.ledger.record(end,generated,mid,rows[-1][1],p,binding['baseline'],report['threshold'],report['cost_bps'])
-                snapshot={'closed_at_ms':end,'target_close_ms':end+self.step,'generated_at_ms':generated,'probability_up':p,'disagreement':abs(pa-pb)}
+                self.ledger.record(end,generated,mid,rows[-1][1],p,binding['baseline'],report['threshold'],report['cost_bps'],explanation)
+                snapshot={'closed_at_ms':end,'target_close_ms':end+self.step,'generated_at_ms':generated,'probability_up':p,'disagreement':abs(pa-pb),'explanation':explanation}
         # Duplicate polls must not erase a still-current prediction; recover from durable record.
         if snapshot is None:
             with closing(self.ledger.connect()) as db:
                 row=db.execute('SELECT target,generated,p FROM predictions WHERE closed=? AND model=?',(end,mid)).fetchone()
-            if row and self.clock()<row[0]:snapshot={'closed_at_ms':end,'target_close_ms':row[0],'generated_at_ms':row[1],'probability_up':row[2]}
+            if row and self.clock()<row[0]:snapshot={'closed_at_ms':end,'target_close_ms':row[0],'generated_at_ms':row[1],'probability_up':row[2],'explanation':self.ledger.explanation(end,mid)}
         status={'schema':1,'status':'shadow research only','market':self.coin,'interval':self.interval,'checked_at_ms':self.clock(),'model_id':mid,'inference':snapshot,'validation':self.ledger.summary(mid,self.clock())}
         write_json(self.root/'status.json',status);return status
     def attempt(self):

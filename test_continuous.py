@@ -44,9 +44,21 @@ class LedgerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             now=[500*STEP+1000];history=[(i*STEP,100*math.exp(.0002*i+.01*math.sin(i/7)+.003*math.sin(i/2))) for i in range(1,502)]
             def fetch(c,i,count,t):return [r for r in history if r[0]<=t//STEP*STEP][-500:]
-            w=Worker(d,'BTC','1m',fetch,lambda:now[0]);first=w.cycle();self.assertIsNotNone(first['inference']);self.assertEqual(first['validation']['unresolved'],1);self.assertEqual(w.cycle()['validation']['unresolved'],1)
+            w=Worker(d,'BTC','1m',fetch,lambda:now[0]);first=w.cycle();self.assertIsNotNone(first['inference']);self.assertEqual(first['validation']['unresolved'],1);explanation=first['inference']['explanation'];self.assertIsNotNone(explanation);self.assertEqual(w.cycle()['inference']['explanation'],explanation);self.assertEqual(Worker(d,'BTC','1m',fetch,lambda:now[0]).cycle()['inference']['explanation'],explanation)
             now[0]+=STEP;w=Worker(d,'BTC','1m',fetch,lambda:now[0]);second=w.cycle();self.assertEqual(first['model_id'],second['model_id']);self.assertEqual(second['validation']['resolved'],1);self.assertEqual(second['validation']['unresolved'],1)
             (Path(d)/'candidate'/'calibration.json').write_text('{}');w=Worker(d,'BTC','1m',fetch,lambda:now[0]);self.assertEqual(w.attempt()['status'],'unavailable')
+    def test_explanation_is_atomic_bound_and_validated(self):
+        from model_explanation import validate_explanation
+        valid={'method':'native_tree_raw_margin','values':[.1,.2,.3,.4],'xgboost':{'margin':1.,'bias':0.,'contributions':[1.,0.,0.,0.]},'lightgbm':{'margin':-1.,'bias':0.,'contributions':[-1.,0.,0.,0.]}}
+        with tempfile.TemporaryDirectory() as d:
+            ledger=Ledger(Path(d)/'ledger.sqlite','BTC','1m')
+            bad={**valid,'xgboost':{**valid['xgboost'],'margin':2.}}
+            self.assertIsNone(validate_explanation(bad))
+            with self.assertRaises(ValueError):ledger.record(STEP,STEP+1,MID,100,.7,.5,.6,12,bad)
+            self.assertFalse(ledger.has(STEP))
+            ledger.record(STEP,STEP+1,MID,100,.7,.5,.6,12,valid)
+            self.assertEqual(ledger.explanation(STEP,MID),valid)
+            self.assertIsNone(ledger.explanation(STEP,'b'*64))
     def test_failure_is_not_fake_inference(self):
         with tempfile.TemporaryDirectory() as d:
             w=Worker(d,fetch=lambda *args:[],clock=lambda:500*STEP);r=w.attempt();self.assertEqual(r['status'],'unavailable');self.assertIsNone(r['inference'])

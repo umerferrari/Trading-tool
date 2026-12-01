@@ -10,6 +10,7 @@ import re
 import time
 from urllib.parse import urlsplit, unquote
 import mimetypes
+from model_explanation import validate_explanation
 
 def status_payload(path, now=None):
     now=int(time.time()*1000) if now is None else now
@@ -27,6 +28,7 @@ def status_payload(path, now=None):
         count=lambda v: v if type(v) is int and v>=0 else None
         raw_i=x.get('inference')
         i={k:numeric(raw_i.get(k)) for k in ('closed_at_ms','target_close_ms','generated_at_ms','probability_up')} if isinstance(raw_i,dict) else None
+        if i is not None:i['explanation']=validate_explanation(raw_i.get('explanation'))
         raw_v=x.get('validation')
         raw_v=raw_v if isinstance(raw_v,dict) else {}
         raw_d=raw_v.get('directional')

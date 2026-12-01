@@ -34,6 +34,7 @@ def main():
         model=first['model_id']
         target=first['inference']['target_close_ms']
         assert first['inference']['generated_at_ms']<target
+        assert first['inference']['explanation'] is not None
         deadline=time.monotonic()+150
         latest=None
         while time.monotonic()<deadline:
@@ -49,6 +50,8 @@ def main():
         assert latest is not None,'No prospective outcome resolved before timeout'
         with sqlite3.connect(root/'ledger.sqlite3') as db:
             rows=db.execute('SELECT closed,target,generated,realized FROM predictions ORDER BY closed').fetchall()
+            recorded=db.execute('SELECT payload FROM prediction_explanations WHERE closed=?',(first['inference']['closed_at_ms'],)).fetchone()
+        assert recorded and json.loads(recorded[0])==first['inference']['explanation']
         assert all(c<=g<t for c,t,g,r in rows)
         assert any(t==target and r is not None for c,t,g,r in rows)
         assert latest['validation']['automatic_promotion'] is False
@@ -93,5 +96,5 @@ def main():
         finally:
             server.terminate()
             server.wait(timeout=10)
-        print(json.dumps({'result':'PASS','market':'BTC','interval':'1m','resolved':latest['validation']['resolved'],'model_id':model,'restart_frozen_model':True,'prospective_timestamps_verified':True,'loopback_host_protection':True,'browser_status_bridge':True,'coverage_diagnostics':quality,'automatic_promotion':False,'limitations':'Bounded live smoke only; not continuous hosted uptime or strategy validation.'},allow_nan=False))
+        print(json.dumps({'result':'PASS','market':'BTC','interval':'1m','resolved':latest['validation']['resolved'],'model_id':model,'restart_frozen_model':True,'prospective_timestamps_verified':True,'loopback_host_protection':True,'browser_status_bridge':True,'native_explanation_persisted':True,'coverage_diagnostics':quality,'automatic_promotion':False,'limitations':'Bounded live smoke only; not continuous hosted uptime or strategy validation.'},allow_nan=False))
 if __name__=='__main__':main()
