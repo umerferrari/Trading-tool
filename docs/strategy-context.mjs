@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Research-only diagnostics. Never used for portfolio eligibility or order submission.
+// Closed-candle diagnostics for research and optional paper-only simulation; no exchange order path.
 import {aggregateCandles} from './chart-core.mjs';
 export function researchContext(rows,now){
  const fail=reason=>({status:'UNAVAILABLE',reason,trend5:null,trend15:null,volatility:null,band:null});
@@ -13,7 +13,7 @@ export function researchContext(rows,now){
  const mean=returns.reduce((a,b)=>a+b,0)/returns.length;
  const volatility=Math.sqrt(returns.reduce((a,b)=>a+(b-mean)**2,0)/(returns.length-1));
  if(!Number.isFinite(volatility))return fail('Invalid volatility');
- // Descriptive one-standard-deviation five-minute scaling, not a stop or target.
+ // Descriptive one-standard-deviation five-minute scaling; paper policy may use it.
  const band=volatility*Math.sqrt(5);
  return {status:trend5>0&&trend15>0?'ALIGNED UP':trend5<0&&trend15<0?'ALIGNED DOWN':'MIXED / FLAT',reason:'Closed-candle context only; no execution approval',trend5,trend15,volatility,band};
 }

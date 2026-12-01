@@ -177,8 +177,11 @@ def main():
             page.locator('[data-workspace=paper]').click()
             wait_dom(page, "localStorage.getItem('ferrari-quant-paper-v1-indexeddb')==='1'")
             assert 'legacy migration fixture' in page.locator('#paper-events').inner_text()
+            page.locator('#paper-policy').select_option('adaptive')
+            wait_dom(page, "document.querySelector('#paper-policy').value==='adaptive' && !document.querySelector('#paper-policy').disabled")
             page.locator('#paper-start').click()
             wait_dom(page, "document.querySelector('#paper-status').textContent.includes('PAPER ACTIVE')")
+            assert page.locator('#paper-policy').is_disabled()
             page.locator('#paper-pause').click()
             wait_dom(page, "document.querySelector('#paper-status').textContent.includes('PAUSED')")
             with page.expect_download() as paper_dl:
@@ -190,6 +193,7 @@ def main():
             page.reload()
             page.locator('[data-workspace=paper]').click()
             wait_dom(page, "document.querySelector('#paper-status').textContent.includes('HALTED')")
+            assert page.locator('#paper-policy').input_value()=='adaptive'
             assert page.locator('#paper-start').is_disabled()
             second = page.context.new_page()
             second.route_web_socket('wss://api.hyperliquid.xyz/ws', fixture)

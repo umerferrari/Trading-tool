@@ -11,3 +11,11 @@ export function closestBar(rows,time,step){let best=null,delta=Infinity;for(cons
 export function latencySummary(trades,now=Date.now()){
  const values=trades.filter(t=>t.t>=now-60000&&t.t<=now&&Number.isFinite(t.received)&&t.received>=t.t&&t.received<=now).map(t=>t.received-t.t).sort((a,b)=>a-b);const q=p=>values.length?values[Math.max(0,Math.ceil(p*values.length)-1)]:null;return {n:values.length,p50:q(.5),p95:q(.95)};
 }
+
+// Historical replay arriving on subscription is not evidence of live transport latency.
+// Preserve the all-message measure as well as a separately qualified session measure.
+export function sessionLatency(trades,now,subscribedAt){
+ const all=latencySummary(trades,now);
+ const observed=Number.isFinite(subscribedAt)&&subscribedAt>0?latencySummary(trades.filter(t=>t.t>=subscribedAt),now):{n:0,p50:null,p95:null};
+ return {all,observed};
+}
