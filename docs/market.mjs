@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 import {retainedFlow} from './trade-flow.mjs';
+import {tradeIndex,mergeTradeBatch} from './trade-index.mjs';
 export const COINS = ['BTC','ETH','SOL','HYPE','AVAX'];
 export const FRESH_MS = 20000;
 const positive = x => (typeof x==='number'||(typeof x==='string'&&x.trim()!=='')) && Number.isFinite(Number(x)) && Number(x)>0;
 const nonnegative = x => (typeof x==='number'||(typeof x==='string'&&x.trim()!=='')) && Number.isFinite(Number(x)) && Number(x)>=0;
 const validTime = (t,now) => Number.isFinite(t) && t>0 && t<=now+5000;
-export function createMarket(){return {mids:{},books:{},candles:{},trades:{},contexts:{},tradeFaults:{},lastMid:0};}
+export function createMarket(){return {mids:{},books:{},candles:{},trades:{},tradeCoverage:{},contexts:{},tradeFaults:{},lastMid:0};}
 export function ingest(s,msg,now=Date.now()){
   if(!msg || typeof msg!=='object')return false;
   const d=msg.data;
@@ -23,7 +24,7 @@ export function ingest(s,msg,now=Date.now()){
   }
   if(msg.channel==='candle'){
     let changed=false;for(const c of Array.isArray(d)?d:[d]){if(!COINS.includes(c?.s)||c.i!=='1m'||!validTime(Number(c.t),now)||![c.o,c.h,c.l,c.c].every(positive)||Number(c.h)<Math.max(Number(c.o),Number(c.c),Number(c.l))||Number(c.l)>Math.min(Number(c.o),Number(c.c))||!nonnegative(c.v))continue;
-      let a=s.candles[c.s]||[];const row={t:Number(c.t),o:Number(c.o),h:Number(c.h),l:Number(c.l),c:Number(c.c),v:Number(c.v)};a=a.filter(x=>x.t!==row.t);a.push(row);a.sort((a,b)=>a.t-b.t);s.candles[c.s]=a.slice(-180);changed=true;}return changed;
+      let a=s.candles[c.s]||[];const row={t:Number(c.t),o:Number(c.o),h:Number(c.h),l:Number(c.l),c:Number(c.c),v:Number(c.v)};const prior=a.find(x=>x.t===row.t);if(prior&&['o','h','l','c','v'].every(k=>prior[k]===row[k]))continue;a=a.filter(x=>x.t!==row.t);a.push(row);a.sort((a,b)=>a.t-b.t);s.candles[c.s]=a.slice(-180);changed=true;}return changed;
   }
   if(msg.channel==='trades' && Array.isArray(d)){
     let changed=false;
@@ -31,14 +32,15 @@ export function ingest(s,msg,now=Date.now()){
     for(const t of d){
       if(!COINS.includes(t?.coin)||!['B','A'].includes(t.side)||!positive(t.px)||!positive(t.sz)||!Number.isFinite(Number(t.px)*Number(t.sz))||!validTime(Number(t.time),now)||!Number.isSafeInteger(t.tid)||t.tid<0)continue;
       let batch=batches.get(t.coin);
-      if(!batch){const old=s.trades[t.coin]||[];batch={old,byId:new Map(old.map(x=>[x.t+':'+x.id,x])),added:[]};batches.set(t.coin,batch);}
+      if(!batch){const old=s.trades[t.coin]||[];const index=tradeIndex(s,t.coin,old);batch={index,byId:index.byId,added:[]};batches.set(t.coin,batch);}
       const id=String(t.tid),time=Number(t.time),key=time+':'+id,prior=batch.byId.get(key);
       if(prior){if(prior.px!==Number(t.px)||prior.sz!==Number(t.sz)||prior.side!==t.side){s.tradeFaults[t.coin]='Conflicting trade identity';changed=true;}continue;}
       const row={id,t:time,side:t.side,px:Number(t.px),sz:Number(t.sz),received:now};
       batch.byId.set(key,row);batch.added.push(row);changed=true;
     }
     for(const [coin,b] of batches){if(!b.added.length)continue;
-      s.trades[coin]=[...b.old,...b.added].sort((a,b)=>a.t-b.t).slice(-2000);
+      const merged=mergeTradeBatch(b.index,b.added);s.trades[coin]=merged.rows;
+      const coverage=s.tradeCoverage[coin]||{discarded:0,truncatedThrough:null};coverage.discarded+=merged.discarded;if(merged.truncatedThrough!==null)coverage.truncatedThrough=Math.max(coverage.truncatedThrough??0,merged.truncatedThrough);s.tradeCoverage[coin]=coverage;
     }
     return changed;
   }return false;
@@ -61,6 +63,8 @@ export function priceQuotes(s,coin,now=Date.now(),connected=true){
  const m=s.mids[coin],b=s.books[coin],ctx=s.contexts[coin];
  const t=(s.trades[coin]||[]).filter(x=>x.t<=now).at(-1);
  const quote=(v,at)=>connected&&isFresh(at,now)&&Number.isFinite(v)&&v>0?{value:v,at}:null;
- const last=s.tradeFaults?.[coin]?null:quote(t?.px,t?.t);if(last){const same=(s.trades[coin]||[]).filter(x=>x.t===t.t).map(x=>x.px);last.ambiguous=same.some(x=>x!==t.px);last.range=[Math.min(...same),Math.max(...same)];last.received=same.length===1?t.received??null:null;if(last.ambiguous)last.value=null;}
+ // A cap that cuts through the latest block invalidates even the retained price range.
+ const clipped=t&&Number.isFinite(s.tradeCoverage?.[coin]?.truncatedThrough)&&t.t<=s.tradeCoverage[coin].truncatedThrough;
+ const last=s.tradeFaults?.[coin]||clipped?null:quote(t?.px,t?.t);if(last){const same=(s.trades[coin]||[]).filter(x=>x.t===t.t).map(x=>x.px);last.ambiguous=same.some(x=>x!==t.px);last.range=[Math.min(...same),Math.max(...same)];last.received=same.length===1?t.received??null:null;if(last.ambiguous)last.value=null;}
  return {last,mid:quote(m?.price,m?.at),bid:quote(b?.bid,b?.at),ask:quote(b?.ask,b?.at),mark:quote(ctx?.mark,ctx?.at),oracle:quote(ctx?.oracle,ctx?.at)};
 }

@@ -38,7 +38,7 @@ export function feedHealth(s,coin,now=Date.now()){
  const m=s.mids[coin],b=s.books[coin],c=(s.candles[coin]||[]).filter(x=>x.t+MINUTE<=now),t=s.trades[coin]||[];
  const age=x=>Number.isFinite(x)&&x>0?Math.max(0,(now-x)/1000):null;
  const gaps=c.slice(1).filter((x,i)=>x.t-c[i].t!==MINUTE).length;
- return {coin,midAge:age(m?.at),bookAge:age(b?.at),candleAge:age(c.at(-1)?.t+MINUTE),gaps,retained:t.length,capped:t.length>=2000,ready:!s.tradeFaults?.[coin]&&isFresh(m?.at,now)&&isFresh(b?.at,now)};
+ return {coin,midAge:age(m?.at),bookAge:age(b?.at),candleAge:age(c.at(-1)?.t+MINUTE),gaps,retained:t.length,capped:t.length>=2000,discarded:s.tradeCoverage?.[coin]?.discarded??0,truncatedThrough:s.tradeCoverage?.[coin]?.truncatedThrough??null,ready:!s.tradeFaults?.[coin]&&isFresh(m?.at,now)&&isFresh(b?.at,now)};
 }
 export function researchSnapshot(s,now=Date.now(),notional=1000){
  const health=COINS.map(c=>feedHealth(s,c,now));
