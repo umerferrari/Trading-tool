@@ -1,7 +1,6 @@
 name: release-live-acceptance
 on:
   pull_request:
-    paths: ['.github/workflows/release-live-acceptance.yml', 'tests/continuous_live_acceptance.py', 'price_reference_csv.py', 'AUDIT-REMEDIATION.md', 'tests/live_soak.py', 'tests/background_live_acceptance.py', 'background_paper.py', 'research_server.py']
   workflow_dispatch:
     inputs:
       expected_commit:
