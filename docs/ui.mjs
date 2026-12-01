@@ -81,8 +81,8 @@ function renderQuotes(coin,now,online){
  setText('price-label',quoteLabels[type]+' · USD QUOTED');
  setText('precision-status',Number.isInteger(precision[coin])?`Exchange metadata: up to ${precision[coin]} order-price decimals; 5 significant figures (integers exempt)`:'Exchange precision metadata unavailable · observation precision retained');
  setText('price',selected?.ambiguous?'—':selected?formatQuote(selected.value,coin,type==='last'):'—');
- setText('price-age',selected?.ambiguous?'Same-timestamp ambiguity · see last-trade range':selected?`${Math.max(0,(now-selected.at)/1000).toFixed(1)}s old · ${type==='last'?'exchange event time':'receipt time'}`:online?'Waiting for a fresh selected quote':'Disconnected · quote unavailable');
- $('price-age').textContent=selected?`${new Date(selected.at).toISOString().slice(11,23)} UTC · ${Math.max(0,(now-selected.at)/1000).toFixed(1)}s old (${type==='last'?'exchange time':'receipt time'})`:'Unavailable / no fresh '+quoteLabels[type].toLowerCase();if(type==='last'&&selected?.ambiguous)$('price-age').textContent=`Same-block order unverified · ${formatQuote(selected.range[0])}–${formatQuote(selected.range[1])} USD`;if(type==='last'&&state.tradeFaults[coin])setText('price-age','Integrity fault · '+state.tradeFaults[coin]+' · reconnect required');
+ const age=type==='last'&&state.tradeFaults[coin]?'Integrity fault · '+state.tradeFaults[coin]+' · reconnect required':selected?.ambiguous?`Same-block order unverified · ${formatQuote(selected.range[0])}–${formatQuote(selected.range[1])} USD`:selected?`${new Date(selected.at).toISOString().slice(11,23)} UTC · ${Math.max(0,(now-selected.at)/1000).toFixed(1)}s old (${type==='last'?'exchange event time':'receipt time'})`:online?'Unavailable / no fresh '+quoteLabels[type].toLowerCase():'Disconnected · quote unavailable';
+ setText('price-age',age);
  for(const [key,v] of Object.entries(q)){setText('q-'+key,v?.ambiguous?`${formatQuote(v.range[0])}–${formatQuote(v.range[1])}`:v?formatQuote(v.value,coin,['last','bid','ask'].includes(key)):'—');$('q-'+key).title=v?new Date(v.at).toISOString():'No fresh quote';}
 }
 function renderOpportunities(markets,now,online){
