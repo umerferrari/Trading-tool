@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import {aggregateCandles} from './chart-core.mjs';
+import {cachedClosedCandles} from './chart-core.mjs';
 // Build-time self-hosted standalone bundle. No third-party runtime requests.
 // Existing accessible canvas remains available as an alternate engine.
 export function professionalChart(){
@@ -11,10 +11,11 @@ export function professionalChart(){
  function describe(bar){detail.textContent=bar?symbol+' · '+new Date(bar.time*1000).toISOString().slice(11,16)+' UTC | O '+format(bar.open)+' · H '+format(bar.high)+' · L '+format(bar.low)+' · C '+format(bar.close):'Waiting for complete closed candles';}
  function sync(reset=false){
   if(!chart)return;
-  const step=period*60;rows=aggregateCandles(raw,period,now);const points=[],vol=[];
+  const step=period*60,next=cachedClosedCandles(raw,period,now);
+  if(reset||next!==rows){rows=next;const points=[],vol=[];
   for(let i=0;i<rows.length;i++){const r=rows[i],t=r.t/1000;if(i&&t-rows[i-1].t/1000>step){for(let missing=rows[i-1].t/1000+step;missing<t;missing+=step){if(points.length>3000)break;points.push({time:missing});vol.push({time:missing});}}points.push({time:t,open:r.o,high:r.h,low:r.l,close:r.c});vol.push({time:t,value:r.v,color:r.c>=r.o?'#35d39a70':'#f4617270'});}
   const key=JSON.stringify([symbol,period,points,vol]);
-  if(key!==signature){const zipped=points.map((p,i)=>JSON.stringify([p,vol[i]]));const append=!reset&&prev.length&&zipped.length>=prev.length&&prev.every((p,i)=>p===zipped[i]);if(append){for(let i=prev.length;i<points.length;i++){prices.update(points[i]);volume.update(vol[i]);}}else{prices.setData(points);volume.setData(vol);}if(reset||!prev.length)chart.timeScale().fitContent();prev=zipped;signature=key;describe(points.filter(p=>p.close!==undefined).at(-1));}
+  if(key!==signature){const zipped=points.map((p,i)=>JSON.stringify([p,vol[i]]));const append=!reset&&prev.length&&zipped.length>=prev.length&&prev.every((p,i)=>p===zipped[i]);if(append){for(let i=prev.length;i<points.length;i++){prices.update(points[i]);volume.update(vol[i]);}}else{prices.setData(points);volume.setData(vol);}if(reset||!prev.length)chart.timeScale().fitContent();prev=zipped;signature=key;describe(points.filter(p=>p.close!==undefined).at(-1));}}
   const k=JSON.stringify(overlay);if(k!==lastOverlay){for(const line of lines)prices.removePriceLine(line);lines=[];for(const [title,price,color] of [[(overlay?.kind==='position'?'Position':'Watch')+' entry',overlay?.entry,'#f5cc65'],[(overlay?.kind==='position'?'Position':'Watch')+' stop',overlay?.stop,'#f46172'],[(overlay?.kind==='position'?'Position':'Watch')+' target',overlay?.target,'#35d39a']])if(Number.isFinite(price)&&price>0)lines.push(prices.createPriceLine({price,title,color,lineWidth:1,lineStyle:2,axisLabelVisible:true}));lastOverlay=k;}
  }
  mode.addEventListener('change',()=>{visibility();if(selected()){chart.resize(host.clientWidth||320,Math.max(300,host.clientHeight||340));chart.timeScale().fitContent();}});

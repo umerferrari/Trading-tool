@@ -19,3 +19,21 @@ export function sessionLatency(trades,now,subscribedAt){
  const observed=Number.isFinite(subscribedAt)&&subscribedAt>0?latencySummary(trades.filter(t=>t.t>=subscribedAt),now):{n:0,p50:null,p95:null};
  return {all,observed};
 }
+
+// Chart consumers share closed-candle aggregation for immutable source snapshots.
+// Ingest and history merge replace candle arrays rather than mutating them.
+// A new UTC minute invalidates the cached result even without an incoming candle.
+// Weak keys permit obsolete source snapshots to be garbage collected.
+export function createClosedCandleCache(){
+ const sources=new WeakMap();let hits=0,computations=0;
+ return {get(rows,minutes,now){
+  if(!Array.isArray(rows)||!Number.isFinite(now)||![1,5,15].includes(minutes))throw Error('Invalid chart cache input');
+  const bucket=Math.floor(now/60000);let periods=sources.get(rows);
+  if(!periods){periods=new Map();sources.set(rows,periods);}
+  const prior=periods.get(minutes);if(prior?.bucket===bucket){hits++;return prior.rows;}
+  const result=aggregateCandles(rows,minutes,now);computations++;
+  periods.set(minutes,{bucket,rows:result});return result;
+ },stats(){return {hits,computations};}};
+}
+const sharedClosedCandleCache=createClosedCandleCache();
+export const cachedClosedCandles=sharedClosedCandleCache.get;

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import {aggregateCandles,viewWindow,closestBar} from './chart-core.mjs';
+import {cachedClosedCandles,viewWindow,closestBar} from './chart-core.mjs';
 const $=id=>document.getElementById(id),fmt=v=>Number.isFinite(v)?v.toLocaleString('en-US',{maximumFractionDigits:8}):'—';
 export function initChart(){
  const canvas=$('candle'),ctx=canvas.getContext('2d');let rows=[],visible=[],coin='',period=1,count=60,offset=0,hover=null,levels=null,key='',layout=null,now=0;
@@ -19,6 +19,6 @@ export function initChart(){
  $('chart-period').onchange=()=>{period=Number($('chart-period').value);count=60;offset=0;key='';update(raw,coin,now,levels);};
  $('chart-earlier').onclick=()=>change(()=>offset+=Math.max(1,Math.floor(count/3)));$('chart-later').onclick=()=>change(()=>offset-=Math.max(1,Math.floor(count/3)));$('chart-in').onclick=()=>change(()=>count=Math.max(8,Math.floor(count*.7)));$('chart-out').onclick=()=>change(()=>count=Math.min(180,Math.ceil(count/ .7)));$('chart-reset').onclick=()=>change(()=>{count=60;offset=0;});
  canvas.addEventListener('pointermove',e=>{if(!layout)return;const r=canvas.getBoundingClientRect(),xx=e.clientX-r.left;if(xx<layout.left||xx>layout.right)return;hover=layout.start+(xx-layout.left)/(layout.right-layout.left)*(layout.end-layout.start);draw();});canvas.addEventListener('pointerleave',()=>{hover=null;draw();});canvas.addEventListener('keydown',e=>{const actions={ArrowLeft:'chart-earlier',ArrowRight:'chart-later','+':'chart-in','-':'chart-out',Home:'chart-reset'};if(actions[e.key]){e.preventDefault();$(actions[e.key]).click();}});
- let raw=[];function update(data,symbol,t,overlay){raw=data;now=t;if(symbol!==coin){coin=symbol;offset=0;hover=null;}const next=aggregateCandles(data,period,t),k=JSON.stringify([symbol,period,next,overlay]);levels=overlay;if(k===key)return;key=k;rows=next;offset=Math.min(offset,Math.max(0,rows.length-count));draw();}
+ let raw=[];function update(data,symbol,t,overlay){raw=data;now=t;if(symbol!==coin){coin=symbol;offset=0;hover=null;}const next=cachedClosedCandles(data,period,t),k=JSON.stringify([symbol,period,next,overlay]);levels=overlay;if(k===key)return;key=k;rows=next;offset=Math.min(offset,Math.max(0,rows.length-count));draw();}
  new ResizeObserver(()=>{if(canvas.clientWidth)draw();}).observe(canvas.parentElement);return {update,redraw:draw};
 }

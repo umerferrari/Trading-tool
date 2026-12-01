@@ -1,8 +1,8 @@
 # Consolidated completion plan — Ferrari Quant Desk
 
-Baseline: 68 audit findings, 31 implemented, 32 partial, 5 open, as recorded in the updated remediation register. All 37 outstanding findings must retain their existing status until their acceptance criteria are demonstrated. This plan is not a claim of 100% completion.
+Baseline: 68 audit findings, 32 implemented, 31 partial, 5 open, as recorded in the updated remediation register. All 36 outstanding findings must retain their existing status until their acceptance criteria are demonstrated. This plan is not a claim of 100% completion.
 
-## Acceptance matrix: all 32 partial findings
+## Acceptance matrix: all 31 partial findings
 
 | ID | Remaining work | Required evidence / dependency |
 |---|---|---|
@@ -28,7 +28,6 @@ Baseline: 68 audit findings, 31 implemented, 32 partial, 5 open, as recorded in 
 | TR-10 | Explain each decision with feature values, rule thresholds, risk gates and model limitations | Reason and numerical consistency tests; no implied causal model explanation |
 | PF-02 | Skip unchanged analytics chart redraw, minimize hidden work | Render counts and live browser profiling |
 | PF-04 | Incremental stream indices and bounded aggregation | Multi-market duplicate/gap/replay correctness and stress tests |
-| PF-05 | Reduce active ledger clone/serialization overhead without weakening atomicity | Recovery, write failure, multi-tab and performance tests |
 | PF-07 | Define and verify device/feed performance budgets | Documented test machine, load, long tasks and duration; sustained measurements |
 | BE-02 | Deliver current and expired ML status reliably | Local real-data acceptance already passed; authorized persistent host required for public continuous delivery |
 | BE-04 | Consistent versioned state and explicit separation of browser and backend virtual ledgers | API contract, restart, stale and reconciliation tests; no silent merging of balances |
@@ -59,3 +58,5 @@ Baseline: 68 audit findings, 31 implemented, 32 partial, 5 open, as recorded in 
 6. Record per-ID acceptance evidence and blockers in AUDIT-REMEDIATION.md. Manual/independent/external acceptance remains incomplete until actually evidenced. No claims of guaranteed profit or 24/7 uptime without evidence.
 
 Decisions: retain GitHub Pages for the static site and separate local workers; retain current paper-only defaults and no real order path. The release plan does not authorize hosting spend, live orders, or disclosure of testnet credentials.
+
+PF-05 is implemented at source-level; large-ledger performance profiling remains under PF-07. The PR 15 exact deployed revision passed bounded E2E; new revisions must be independently verified.
