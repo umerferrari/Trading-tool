@@ -1,0 +1,21 @@
+# Existing Linux host: zero additional service spend, paper-only
+
+GitHub Pages cannot run a Python worker. These service definitions are **not** provisioned or a hosted uptime claim. Use an existing authorized Linux machine that can stay powered and online, with the repository checked out under ~/Trading-tool and a local .venv containing requirements-research.txt. Never expose the loopback research server publicly or use real-money credentials. The paper worker remains paused by default.
+
+1. Review the checkout SHA and the three existing user service files, build the pinned chart bundle, install the Python environment, and run all offline tests. Ensure disk space and user-only data directory permissions.
+2. Copy quant-continuous.service, quant-background-paper.service, quant-research-dashboard.service, quant-health-monitor.service and quant-health-monitor.timer from deploy/ to ~/.config/systemd/user/ only after reviewing paths. Run systemctl --user daemon-reload.
+3. Start the three worker/dashboard services and monitor timer only on the authorized machine:
+   ```
+   systemctl --user enable --now quant-continuous.service quant-background-paper.service quant-research-dashboard.service quant-health-monitor.timer
+   ```
+   All remain local; monitor samples the sanitized loopback endpoint only. Confirm user services survive login changes only with the machine owner's approved configuration. Check journals and available disk regularly.
+4. `python host_monitor.py summary` reports retained observed samples, missing gaps, evictions, stale monitor and current worker states. It does not infer uptime between observations. The default timer samples every 30 seconds with a 20,000 sample cap.
+5. Export a consistent candidate and ledger snapshot without modifying the worker:
+   ```
+   python prospective_review.py export --root data/continuous --destination data/review-001
+   python prospective_review.py verify data/review-001
+   ```
+   Files are bounded and digest-verified; the reviewed candidate ID, market, policy, timestamps and explanation linkage must reconcile. No independent provenance or label truth is implied. Share the package with an authorized independent reviewer, not with public services.
+6. Exercise stopped-worker, restarted-worker and missing-data behavior; collect observed service logs, monitor history, backup/restore checks and actual hosted uptime evidence. CI smoke tests do not establish permanent hosting. BE-01, BE-02, BE-06, BE-07, BE-09 and QA-05 remain external acceptance gates. Do not expose a remote dashboard without separately authorized, reviewed authentication and network security.
+
+The signed testnet exercise is separate, explicitly opt-in on a dedicated test account. No testnet key is needed for these services. Do not send private keys in chat or put them in Git, logs or CI artifacts.

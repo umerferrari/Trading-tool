@@ -7,6 +7,9 @@ import subprocess
 import sys
 import tempfile
 import time
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from host_monitor import Monitor,observe
+from prospective_review import export_review,verify_review
 from urllib.request import urlopen, Request
 from urllib.error import HTTPError
 
@@ -60,6 +63,9 @@ def main():
         assert quality['expected_matured']==quality['matured_recorded']+quality['missing_prediction_windows']
         assert quality['matured_recorded']==quality['resolved']+quality['expired_unresolved']
         assert 0<quality['resolved_coverage']<=1
+        evidence=Path(os.environ.get('QA_WORKER_EVIDENCE_DIR',str(root/'review-evidence')));evidence.mkdir(parents=True,exist_ok=True)
+        review=export_review(root,evidence/'prospective-review');assert verify_review(evidence/'prospective-review')==review and review['coverage']['resolved']>=1 and not review['independent_acceptance']
+        monitor=Monitor(evidence/'health.sqlite3','BTC','1m',5)
         server=subprocess.Popen([sys.executable,'research_server.py','--status',str(status),'--port','8766'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         try:
             deadline=time.monotonic()+10
@@ -73,6 +79,7 @@ def main():
                     time.sleep(.2)
             assert payload['model_id']==model and payload['validation']['resolved']>=1
             assert payload['status']=='shadow research only'
+            sample=observe(8766,'BTC','1m');monitor.append(sample);assert sample['research_state']=='healthy heartbeat' and sample['model_id']==model
             try:
                 urlopen(Request('http://127.0.0.1:8766/continuous-status.json',headers={'Host':'untrusted.example'}),timeout=2)
                 raise AssertionError('Host protection failed')
@@ -96,5 +103,8 @@ def main():
         finally:
             server.terminate()
             server.wait(timeout=10)
-        print(json.dumps({'result':'PASS','market':'BTC','interval':'1m','resolved':latest['validation']['resolved'],'model_id':model,'restart_frozen_model':True,'prospective_timestamps_verified':True,'loopback_host_protection':True,'browser_status_bridge':True,'native_explanation_persisted':True,'coverage_diagnostics':quality,'automatic_promotion':False,'limitations':'Bounded live smoke only; not continuous hosted uptime or strategy validation.'},allow_nan=False))
+        time.sleep(.05);off=observe(8766,'BTC','1m');monitor.append(off);assert not off['endpoint_reachable']
+        health_report=monitor.summary();assert health_report['research_healthy_samples']==1 and health_report['retained_samples']==2
+        (evidence/'health-summary.json').write_text(json.dumps(health_report,indent=2,allow_nan=False))
+        print(json.dumps({'result':'PASS','market':'BTC','interval':'1m','resolved':latest['validation']['resolved'],'model_id':model,'restart_frozen_model':True,'prospective_timestamps_verified':True,'loopback_host_protection':True,'browser_status_bridge':True,'native_explanation_persisted':True,'review_snapshot_verified':True,'loopback_health_history_verified':True,'coverage_diagnostics':quality,'automatic_promotion':False,'limitations':'Bounded live smoke only; not continuous hosted uptime or strategy validation.'},allow_nan=False))
 if __name__=='__main__':main()

@@ -5,6 +5,7 @@ import hashlib
 import json
 import math
 import os
+import re
 from pathlib import Path
 import sqlite3
 import time
@@ -22,7 +23,9 @@ def validate_rows(rows, end, step):
 
 def write_json(path, value):
     path=Path(path); tmp=path.with_suffix('.tmp')
-    tmp.write_text(json.dumps(value,allow_nan=False,indent=2)+'\n'); tmp.replace(path)
+    with tmp.open('w',encoding='utf-8') as out:
+        out.write(json.dumps(value,allow_nan=False,indent=2)+'\n');out.flush();os.fsync(out.fileno())
+    tmp.replace(path)
 
 
 class Ledger:
@@ -42,7 +45,8 @@ class Ledger:
     def models(self):
         with closing(self.connect()) as db: return {r[0] for r in db.execute('SELECT DISTINCT model FROM predictions')}
     def record(self, closed, generated, model, price, p, baseline, threshold, cost, explanation=None):
-        if closed<=0 or closed%self.step or not closed<=generated<closed+self.step or not math.isfinite(price) or price<=0 or not all(math.isfinite(x) and 0<=x<=1 for x in (p,baseline)) or (threshold is not None and not .5<threshold<1) or not math.isfinite(cost) or not 0<=cost<=1000 or not isinstance(model,str) or len(model)!=64:
+        number=lambda v:type(v) in (int,float) and math.isfinite(v)
+        if type(closed) is not int or type(generated) is not int or closed<=0 or closed%self.step or not closed<=generated<closed+self.step or not number(price) or price<=0 or not all(number(x) and 0<=x<=1 for x in (p,baseline)) or (threshold is not None and (not number(threshold) or not .5<threshold<1)) or not number(cost) or not 0<=cost<=1000 or not isinstance(model,str) or not re.fullmatch(r'[0-9a-f]{64}',model):
             raise ValueError('Invalid prospective prediction')
         clean=validate_explanation(explanation)
         if explanation is not None and clean is None:raise ValueError('Invalid model explanation')
@@ -55,12 +59,17 @@ class Ledger:
         try:return validate_explanation(json.loads(row[0])) if row else None
         except (ValueError,TypeError):return None
     def resolve(self, rows):
+        rows=list(rows)
+        if any(type(t) is not int or t<=0 or t%self.step or type(p) not in (int,float) or not math.isfinite(p) or p<=0 for t,p in rows) or any(a[0]>=b[0] for a,b in zip(rows,rows[1:])):raise ValueError('Invalid or unordered outcome history')
         lookup=dict(rows)
         with closing(self.connect()) as db, db:
-            for closed,target,price in db.execute('SELECT closed,target,price FROM predictions WHERE realized IS NULL'):
+            for closed,target,price,realized in db.execute('SELECT closed,target,price,realized FROM predictions WHERE closed>=? AND closed<=?',(rows[0][0] if rows else 0,rows[-1][0] if rows else 0)):
+                if closed in lookup and lookup[closed]!=price:raise ValueError('Archived candle revised; manual review required')
                 if target in lookup and closed in lookup:
-                    if lookup[closed]!=price: raise ValueError('Archived candle revised; manual review required')
-                    db.execute('UPDATE predictions SET realized=? WHERE closed=?',(lookup[target]/price-1,closed))
+                    actual=lookup[target]/price-1
+                    if not math.isfinite(actual) or actual<=-1:raise ValueError('Invalid resolved return')
+                    if realized is None:db.execute('UPDATE predictions SET realized=? WHERE closed=?',(actual,closed))
+                    elif not math.isclose(realized,actual,rel_tol=1e-12,abs_tol=1e-12):raise ValueError('Resolved target revised; manual review required')
     def summary(self, model, as_of=None):
         as_of=int(time.time()*1000) if as_of is None else as_of
         with closing(self.connect()) as db:
@@ -103,13 +112,21 @@ class Worker:
         if self.ledger.models()-{model_id}: raise ValueError('Frozen model changed; use a new ledger')
         a=xgb.XGBClassifier(n_jobs=1);a.load_model(self.candidate/'xgboost.json');b=lgb.Booster(model_file=str(self.candidate/'lightgbm.txt'));cal=json.loads((self.candidate/'calibration.json').read_text())
         self.frozen=(model_id,report,binding,a,b,cal)
+    def verify_frozen(self):
+        model_id,report,_,*_=self.frozen
+        if hashlib.sha256((self.candidate/'binding.json').read_bytes()).hexdigest()!=model_id:raise ValueError('Frozen binding changed while running')
+        binding=json.loads((self.candidate/'binding.json').read_text())
+        if hashlib.sha256((self.candidate/'report.json').read_bytes()).hexdigest()!=binding['report_sha256']:raise ValueError('Frozen report changed while running')
+        for name in ('xgboost.json','lightgbm.txt','calibration.json'):
+            if hashlib.sha256((self.candidate/name).read_bytes()).hexdigest()!=report['artifacts'][name]:raise ValueError('Frozen artifact changed while running')
     def cycle(self):
         from live_research import latest_features
         from advanced import logit
         import numpy as np
         now=self.clock();end=now//self.step*self.step;rows=self.fetch(self.coin,self.interval,500,now);validate_rows(rows,end,self.step)
-        self.ledger.resolve(rows)
         if self.frozen is None:self.load(rows)
+        self.verify_frozen()
+        self.ledger.resolve(rows)
         mid,report,binding,a,b,cal=self.frozen
         snapshot=None
         if not self.ledger.has(end):

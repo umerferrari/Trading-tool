@@ -46,7 +46,7 @@ class LedgerTests(unittest.TestCase):
             def fetch(c,i,count,t):return [r for r in history if r[0]<=t//STEP*STEP][-500:]
             w=Worker(d,'BTC','1m',fetch,lambda:now[0]);first=w.cycle();self.assertIsNotNone(first['inference']);self.assertEqual(first['validation']['unresolved'],1);explanation=first['inference']['explanation'];self.assertIsNotNone(explanation);self.assertEqual(w.cycle()['inference']['explanation'],explanation);self.assertEqual(Worker(d,'BTC','1m',fetch,lambda:now[0]).cycle()['inference']['explanation'],explanation)
             now[0]+=STEP;w=Worker(d,'BTC','1m',fetch,lambda:now[0]);second=w.cycle();self.assertEqual(first['model_id'],second['model_id']);self.assertEqual(second['validation']['resolved'],1);self.assertEqual(second['validation']['unresolved'],1)
-            (Path(d)/'candidate'/'calibration.json').write_text('{}');w=Worker(d,'BTC','1m',fetch,lambda:now[0]);self.assertEqual(w.attempt()['status'],'unavailable')
+            (Path(d)/'candidate'/'calibration.json').write_text('{}');self.assertEqual(w.attempt()['status'],'unavailable');w=Worker(d,'BTC','1m',fetch,lambda:now[0]);self.assertEqual(w.attempt()['status'],'unavailable')
     def test_explanation_is_atomic_bound_and_validated(self):
         from model_explanation import validate_explanation
         valid={'method':'native_tree_raw_margin','values':[.1,.2,.3,.4],'xgboost':{'margin':1.,'bias':0.,'contributions':[1.,0.,0.,0.]},'lightgbm':{'margin':-1.,'bias':0.,'contributions':[-1.,0.,0.,0.]}}
@@ -62,4 +62,17 @@ class LedgerTests(unittest.TestCase):
     def test_failure_is_not_fake_inference(self):
         with tempfile.TemporaryDirectory() as d:
             w=Worker(d,fetch=lambda *args:[],clock=lambda:500*STEP);r=w.attempt();self.assertEqual(r['status'],'unavailable');self.assertIsNone(r['inference'])
+    def test_resolved_history_revision_is_not_silently_accepted(self):
+        with tempfile.TemporaryDirectory() as d:
+            a=Ledger(Path(d)/'l','BTC','1m');a.record(STEP,STEP,MID,100,.7,.5,.6,12)
+            a.resolve([(STEP,100),(2*STEP,101)])
+            with self.assertRaises(ValueError):a.resolve([(STEP,100),(2*STEP,102)])
+            with self.assertRaises(ValueError):a.resolve([(STEP,100),(STEP,101)])
+            self.assertAlmostEqual(a.summary(MID)['net_fixed_notional'],.0088)
+    def test_strict_record_types_and_model_hash(self):
+        with tempfile.TemporaryDirectory() as d:
+            a=Ledger(Path(d)/'l','BTC','1m')
+            for args in [(float(STEP),STEP,MID,100,.7,.5,.6,12),(STEP,STEP,'x'*64,100,.7,.5,.6,12),(STEP,STEP,MID,True,.7,.5,.6,12),(STEP,STEP,MID,100,True,.5,.6,12)]:
+                with self.assertRaises(ValueError):a.record(*args)
+            self.assertFalse(a.has(STEP))
 if __name__=='__main__':unittest.main()

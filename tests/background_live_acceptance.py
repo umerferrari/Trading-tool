@@ -9,6 +9,8 @@ import time
 from urllib.request import urlopen
 from playwright.sync_api import sync_playwright
 from live_browser import wait_dom
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from host_monitor import Monitor,observe
 
 def wait_until(fn,timeout=45):
     end=time.monotonic()+timeout
@@ -32,12 +34,14 @@ def main():
         cmd=[sys.executable,'background_paper.py','--root',str(root),'--poll-seconds','2']
         worker=subprocess.Popen(cmd+['--start-paper'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         server=None
+        monitor=Monitor(root/'monitor.sqlite3','BTC','5m',5)
         try:
             wait_until(lambda: current() and current()['enabled'])
             server=subprocess.Popen([sys.executable,'research_server.py','--status',str(root/'missing.json'),'--paper-status',str(status),'--port','8766'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
             def endpoint():
                 with urlopen('http://127.0.0.1:8766/desk-state.json',timeout=2) as r:return json.load(r)['backend_paper']
             wait_until(lambda:endpoint()['status']=='available')
+            observed=observe();assert observed['paper_state']=='active paper';monitor.append(observed)
             with sync_playwright() as pw:
                 browser=pw.chromium.launch()
                 page=browser.new_page()
@@ -55,11 +59,14 @@ def main():
             assert current()['enabled']
             worker.terminate();worker.wait(timeout=20)
             assert endpoint()['status']=='unavailable'
+            observed=observe();assert observed['paper_state']=='unavailable';monitor.append(observed)
             worker=subprocess.Popen(cmd,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
             wait_until(lambda:current() and not current()['enabled'])
             assert count()>after
             assert endpoint()['status']=='available' and not endpoint()['enabled']
-            print(json.dumps({'result':'PASS','actual_public_mid_feed':True,'browser_closed_ticks_before':before,'ticks_after_close':after,'recovered_paused':True,'unavailable_when_stopped':True,'read_only_state_bridge':True,'no_exchange_orders':True,'limitations':'Bounded local process smoke; sampled-mid simulated portfolio, separate from browser cash ledger. Not always-on hosting or a validated strategy.'}))
+            observed=observe();assert observed['paper_state']=='paused paper';monitor.append(observed)
+            assert monitor.summary()['paper_available_samples']==2 and monitor.summary()['retained_samples']==3
+            print(json.dumps({'result':'PASS','actual_public_mid_feed':True,'browser_closed_ticks_before':before,'ticks_after_close':after,'recovered_paused':True,'unavailable_when_stopped':True,'read_only_state_bridge':True,'health_history_verified':True,'no_exchange_orders':True,'limitations':'Bounded local process smoke; sampled-mid simulated portfolio, separate from browser cash ledger. Not always-on hosting or a validated strategy.'}))
         finally:
             for p in (worker,server):
                 if p is not None and p.poll() is None:
