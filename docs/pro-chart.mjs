@@ -4,7 +4,7 @@ import {cachedClosedCandles} from './chart-core.mjs';
 // Existing accessible canvas remains available as an alternate engine.
 export function professionalChart(){
  const host=document.getElementById('pro-chart'),mode=document.getElementById('chart-engine'),note=document.getElementById('pro-chart-status'),detail=document.getElementById('pro-chart-detail'),legacy=document.getElementById('candle'),legacyDetail=document.getElementById('chart-detail');
- let chart,prices,volume,lines=[],rows=[],raw=[],symbol='',now=0,overlay=null,signature='',prev=[],lastOverlay='',period=1;
+ let chart,prices,volume,lines=[],rows=[],raw=[],symbol='',now=0,overlay=null,signature='',prev=[],lastOverlay='',period=1,conversions=0,seriesWrites=0;
  const format=v=>Number.isFinite(v)?v.toLocaleString('en-US',{maximumFractionDigits:8}):'—';
  const selected=()=>mode.value==='professional'&&!!chart;
  function visibility(){const active=selected();host.hidden=!active;detail.hidden=!active;legacy.hidden=active;legacyDetail.hidden=active;note.textContent=chart?(active?'TradingView Lightweight Charts · closed exchange candles':'Accessible canvas chart selected'):'Local canvas chart · professional bundle not loaded';}
@@ -12,10 +12,10 @@ export function professionalChart(){
  function sync(reset=false){
   if(!chart)return;
   const step=period*60,next=cachedClosedCandles(raw,period,now);
-  if(reset||next!==rows){rows=next;const points=[],vol=[];
+  if(reset||next!==rows){conversions++;rows=next;const points=[],vol=[];
   for(let i=0;i<rows.length;i++){const r=rows[i],t=r.t/1000;if(i&&t-rows[i-1].t/1000>step){for(let missing=rows[i-1].t/1000+step;missing<t;missing+=step){if(points.length>3000)break;points.push({time:missing});vol.push({time:missing});}}points.push({time:t,open:r.o,high:r.h,low:r.l,close:r.c});vol.push({time:t,value:r.v,color:r.c>=r.o?'#35d39a70':'#f4617270'});}
   const key=JSON.stringify([symbol,period,points,vol]);
-  if(key!==signature){const zipped=points.map((p,i)=>JSON.stringify([p,vol[i]]));const append=!reset&&prev.length&&zipped.length>=prev.length&&prev.every((p,i)=>p===zipped[i]);if(append){for(let i=prev.length;i<points.length;i++){prices.update(points[i]);volume.update(vol[i]);}}else{prices.setData(points);volume.setData(vol);}if(reset||!prev.length)chart.timeScale().fitContent();prev=zipped;signature=key;describe(points.filter(p=>p.close!==undefined).at(-1));}}
+  if(key!==signature){seriesWrites++;const zipped=points.map((p,i)=>JSON.stringify([p,vol[i]]));const append=!reset&&prev.length&&zipped.length>=prev.length&&prev.every((p,i)=>p===zipped[i]);if(append){for(let i=prev.length;i<points.length;i++){prices.update(points[i]);volume.update(vol[i]);}}else{prices.setData(points);volume.setData(vol);}if(reset||!prev.length)chart.timeScale().fitContent();prev=zipped;signature=key;describe(points.filter(p=>p.close!==undefined).at(-1));}}
   const k=JSON.stringify(overlay);if(k!==lastOverlay){for(const line of lines)prices.removePriceLine(line);lines=[];for(const [title,price,color] of [[(overlay?.kind==='position'?'Position':'Watch')+' entry',overlay?.entry,'#f5cc65'],[(overlay?.kind==='position'?'Position':'Watch')+' stop',overlay?.stop,'#f46172'],[(overlay?.kind==='position'?'Position':'Watch')+' target',overlay?.target,'#35d39a']])if(Number.isFinite(price)&&price>0)lines.push(prices.createPriceLine({price,title,color,lineWidth:1,lineStyle:2,axisLabelVisible:true}));lastOverlay=k;}
  }
  mode.addEventListener('change',()=>{visibility();if(selected()){chart.resize(host.clientWidth||320,Math.max(300,host.clientHeight||340));chart.timeScale().fitContent();}});
@@ -30,5 +30,5 @@ export function professionalChart(){
   chart.subscribeCrosshairMove(p=>{if(selected())describe(p.seriesData.get(prices)||rows.length&&{time:rows.at(-1).t/1000,open:rows.at(-1).o,high:rows.at(-1).h,low:rows.at(-1).l,close:rows.at(-1).c});});
   mode.querySelector('option[value=professional]').disabled=false;mode.value='professional';visibility();sync(true);
  }).catch(()=>{chart?.remove();chart=null;mode.value='canvas';visibility();});
- return {update(data,coin,t,levels){const reset=symbol!==coin;raw=data;symbol=coin;now=t;overlay=levels;sync(reset);}};
+ return {update(data,coin,t,levels){const reset=symbol!==coin;raw=data;symbol=coin;now=t;overlay=levels;sync(reset);},stats:()=>({conversions,seriesWrites})};
 }
