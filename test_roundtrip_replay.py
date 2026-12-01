@@ -1,5 +1,5 @@
 import unittest
-from roundtrip_replay import roundtrip,observation,parse_capture
+from roundtrip_replay import roundtrip,observation,parse_capture,capture_books
 T=1800000000000
 END=(T//60000+1)*60000+300000
 def row(t,bid,ask,size=10,coin='BTC',event_time=None):
@@ -29,3 +29,14 @@ class RoundtripTests(unittest.TestCase):
     def test_invalid_config(self):
         for kwargs in [{'notional':True},{'latency_ms':True},{'fee_bps':float('nan')},{'max_delay_ms':10001}]:
             with self.assertRaises(ValueError):roundtrip(event(),cap(row(T+100,99,101)),**kwargs)
+
+    def test_capture_bound_and_receipt_time(self):
+        times=iter([T,T+500]);calls=[]
+        def fetch(c):calls.append(c);return row(T,99,101)['book']
+        data=capture_books('BTC',2,500,fetch=fetch,clock=lambda:next(times),pause=lambda x:self.assertEqual(x,.5))
+        self.assertEqual(calls,['BTC','BTC']);self.assertEqual([b.ts for b in parse_capture(data,'BTC')],[T,T+500])
+        for count,period in [(0,500),(3601,500),(2,1),(True,500)]:
+            with self.assertRaises(ValueError):capture_books('BTC',count,period,fetch=fetch)
+    def test_capture_wrong_market_and_clock_fail_closed(self):
+        with self.assertRaises(ValueError):capture_books('BTC',1,500,fetch=lambda c:row(T,99,101,coin='ETH')['book'],clock=lambda:T)
+        with self.assertRaises(ValueError):capture_books('BTC',2,500,fetch=lambda c:row(T,99,101)['book'],clock=lambda:T,pause=lambda s:None)

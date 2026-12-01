@@ -25,6 +25,12 @@ jobs:
       - uses: actions/checkout@v4
       - run: python verify_live.py
       - run: python testnet_probe.py
+      - run: python roundtrip_replay.py --capture-market BTC --count 2 --period-ms 500 --output /tmp/public-depth-evidence.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-depth-snapshot-evidence-${{ github.run_attempt }}
+          path: /tmp/public-depth-evidence.json
+          retention-days: 7
 
   public-candle-research:
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'

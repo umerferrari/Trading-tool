@@ -81,10 +81,11 @@ def main():
             errors = []
             page.on('pageerror', lambda err: errors.append(str(err)))
             sockets = []
+            hold_reconnect = False
 
             def route(ws):
                 sockets.append(ws)
-                fixture(ws)
+                if not hold_reconnect: fixture(ws)
 
             page.route_web_socket('wss://api.hyperliquid.xyz/ws', route)
             page.route('https://api.hyperliquid.xyz/info', lambda r: r.fulfill(status=503, headers={'access-control-allow-origin':'*'}, body='unavailable fixture'))
@@ -326,9 +327,15 @@ def main():
                 page.screenshot(path=str(evidence/'overview-mobile.png'), full_page=True)
                 stats=page.evaluate("({viewport:{width:innerWidth,height:innerHeight},longTaskMs:window.qaLongTasks||[],domNodes:document.querySelectorAll('*').length,navigation:performance.getEntriesByType('navigation').map(x=>({domContentLoaded:x.domContentLoadedEventEnd,load:x.loadEventEnd}))})")
                 (evidence/'fixture-performance.json').write_text(json.dumps(stats,indent=2))
+            # Hold incoming data on automatic retries until the explicit user reconnect.
+            # Record the disconnect transition before the one-second retry, without weakening the assertion.
+            page.evaluate("""() => {window.qaDisconnect=null;const status=document.querySelector('#status');new MutationObserver(()=>{if(status.textContent==='DISCONNECTED')window.qaDisconnect={state:status.dataset.state,price:document.querySelector('#price').textContent,exportDisabled:document.querySelector('#export').disabled};}).observe(status,{childList:true,subtree:true,attributes:true});}""")
+            hold_reconnect = True
             sockets[-1].close()
-            wait_dom(page, "document.querySelector('#status').textContent==='DISCONNECTED'")
+            wait_dom(page, 'window.qaDisconnect!==null')
+            assert page.evaluate('window.qaDisconnect')=={'state':'unavailable','price':'—','exportDisabled':True}
             assert page.locator('#export').is_disabled()
+            hold_reconnect = False
             page.locator('#reconnect').click()
             wait_dom(page, "document.querySelector('#status').textContent.includes('LIVE MIDS / BOOK LIVE')")
             if evidence and os.environ.get('QA_AXE_PATH'):
