@@ -7,14 +7,14 @@ Official references: [Hyperliquid subscriptions](https://hyperliquid.gitbook.io/
 | ID | Status | Evidence / remaining gate |
 |---|---|---|
 | MD-01 | Partial | Verified REST/WS overlap comparison now includes trade size and side in addition to price; authorized independent TradingView reference remains outstanding. |
-| MD-02 | Partial | Queue-to-DOM and DOM execution p95 measured separately; clock uncertainty explicit. PR 21 stages exact-release 120-sample viewport profiling. Physical display paint and calibrated exchange-to-screen evidence remain unavailable. |
-| MD-03 | Partial | PR 15 ambiguous range and null single price/receipt; PR 19 indexed retention suppresses latest quote when cap truncates the latest block. Conflict and truncation regression passed. Authoritative within-block ordering remains unavailable. |
+| MD-02 | Implemented | Event-to-receipt, browser queue-to-DOM and DOM execution measured separately, stale/reconnect handling tested. Exact PR 21 120-sample live acceptance passed, clock limitations explicit; no physical display-paint claim. Sustained physical-device profiling under QA-08. |
+| MD-03 | Implemented | Preserve known same-block ambiguity, never infer ordering, suppress arbitrary receipt and incomplete latest block, latch conflicting identity and clear only on reconnect. PR 15/19 regression and actual live E2E verified. Independent reference tracked separately MD-01/QA-02. |
 | MD-04 | Implemented | composite trade dedupe key; fixture regression |
 | MD-05 | Implemented | 120 closed candles per market REST initialization; deployed E2E confirmed 5/5 history sources. No guarantee of complete future windows. |
 | MD-06 | Implemented | preserve candle history on reconnect and merge backfill, clear live quotes |
 | MD-07 | Implemented | entire malformed book rejected; fixture regression |
 | MD-08 | Partial | PR 19 bounded durable browser raw-trade archive with connection/local-loss markers, cap, export and IndexedDB fixture passed. Complete exchange replay/coverage and hosted retention remain unavailable. |
-| MD-09 | Partial | Bounded live event-to-receipt rolling-window p95 evidence; PR 19 separates pre-subscription, negative-clock, future-receipt and missing-receipt samples from DOM queue/execution timing. PR 21 extended profiling candidate; no clock calibration or display-paint claim. |
+| MD-09 | Implemented | Post-subscription versus all-event p50/p95 and clock anomaly/replay diagnostics with actual 120-sample live acceptance and separately measured browser queue/DOM timings. No unsupported exchange-to-screen claim; sustained physical-device evidence under QA-08. |
 | MD-10 | Implemented | Metadata validates exact market szDecimals and displays permitted perpetual order-price precision. Actual mark/mid observations are not rounded into order ticks. Unit and remote browser fixture tests passed. |
 | UX-01 | Implemented | seven distinct workspaces with hidden inactive sections |
 | UX-02 | Implemented | workspace switches replace anchor scroll |
@@ -47,7 +47,7 @@ Official references: [Hyperliquid subscriptions](https://hyperliquid.gitbook.io/
 | TR-07 | Implemented | Adaptive paper policy scales closed-minute volatility, bounded risk threshold and 2x target; frozen per-position parameters and malformed checkpoint rejection tested. No claim of profitability or guaranteed exit price. |
 | TR-08 | Implemented | Optional adaptive paper mode requires aligned complete closed 5m and 15m trends. Missing history blocks setup; directional context and eligibility tests passed. No validated edge. |
 | TR-09 | Open | independently established strategy edge; no such claim |
-| TR-10 | Partial | Actual heuristic rule values, thresholds and blockers verified; PR 21 stages per-model native additive raw-margin evidence and atomic persistence. No causal or calibrated ensemble attribution. |
+| TR-10 | Implemented | Evaluated heuristic rule values, thresholds, first blocker and risk gates verified; native XGBoost/LightGBM finite additive raw-margin feature evidence persisted, sanitized, expired and recovered across restart; actual PR 21 worker passed. Not causal or calibrated ensemble attribution; no model promotion. |
 | PF-01 | Implemented | incremental table cells in ui.mjs and paper-view.mjs |
 | PF-02 | Partial | PR 19 reduces hidden table updates and preserves unchanged candle arrays; existing diagnostic canvas input cache and worker coalescing remain. Fixture/deployed E2E passed; sustained profiling remains. |
 | PF-03 | Implemented | Paper tick and analytics are separated; bounded Web Worker request queue and fallback; local regression tests pass. |
@@ -59,7 +59,7 @@ Official references: [Hyperliquid subscriptions](https://hyperliquid.gitbook.io/
 | BE-01 | Open | always-on host not provisioned |
 | BE-02 | Partial | Live BTC 1m worker prediction, frozen restart, resolved outcome and loopback browser bridge passed in run 46504038511. Public Pages does not host the worker. |
 | BE-03 | Implemented | Five-market scheduled report generation and selector; real BTC candidate training passed, gates not passed; explicit unavailable report supported. |
-| BE-04 | Partial | Local read-only combined backend research and paper state API verified; separate virtual ledgers, no unified execution state. |
+| BE-04 | Implemented | Versioned local read-only API, freshness/type validation, separate browser-depth and backend sampled-mid ledgers explicitly labeled. Exact PR 21 real worker restart, unavailable state and bridge passed. Persistent public hosting tracked separately BE-01/02/09. |
 | BE-05 | Implemented | Independent local sampled-mid paper process verified on actual public feed; persisted ticks advanced after browser closure, restart paused, stop unavailable. Always-on hosting separately open under BE-01. |
 | BE-06 | Open | Actual bounded live worker demonstrated one resolved prospective outcome, zero missed windows and one current pending prediction. Sustained independent validation is still absent; no promotion. |
 | BE-07 | Open | independent security audit |
@@ -189,3 +189,10 @@ Scope: integrity failure handling, worker-based analytics, five-market historica
 - PR 19 corrected source [offline/browser](https://github.com/umerferrari/Trading-tool/actions/runs/46655542156), [research](https://github.com/umerferrari/Trading-tool/actions/runs/46655542131), [security](https://github.com/umerferrari/Trading-tool/actions/runs/46655542111), [release](https://github.com/umerferrari/Trading-tool/actions/runs/46655542209) passed, including 138 JavaScript tests. Merged as e1bd4223d7c6e5aca032e4eb1f5154b79ec862c4. [Exact deployed Pages E2E](https://github.com/umerferrari/Trading-tool/actions/runs/46656035030) passed.
 - PR 20 [offline/browser](https://github.com/umerferrari/Trading-tool/actions/runs/46656351016), [research](https://github.com/umerferrari/Trading-tool/actions/runs/46656351068), [security](https://github.com/umerferrari/Trading-tool/actions/runs/46656351158), [release](https://github.com/umerferrari/Trading-tool/actions/runs/46656351151) passed. Merged as 6dc66db3d2ab78973732adb2b800a1f9502b59ef. [Exact deployed Pages E2E](https://github.com/umerferrari/Trading-tool/actions/runs/46656839266) passed.
 - Status counts retain 32 implemented, 31 partial and 5 open until every listed acceptance condition is met. These are verified technical sub-gate improvements, not a claim that independent/manual/hosted gates are complete. No mainnet orders or paid resources authorized.
+
+## PR 21 exact release evidence and PR 22 candidate
+- Exact main 384c90479ac0e5a8504132141c82d31627f406fb [Pages](https://github.com/umerferrari/Trading-tool/actions/runs/46658301326) and [release acceptance](https://github.com/umerferrari/Trading-tool/actions/runs/46658301303) succeeded. Extended 120/120 healthy feed samples in 121.062 s, median rolling event-to-receipt p95 498 ms, DOM execution p95 median 0.5 ms, queue-to-DOM p95 median 10.8 ms; zero long tasks, runtime errors or overflow samples. Headless, clock-dependent, bounded test, not physical paint or 24h uptime.
+- Latest live frozen-model worker native explanation persisted, restart and loopback bridge passed, one prospective outcome resolved, no promotion. Background sampled-mid worker advanced from 2 to 4 ticks after browser close, resumed paused and unavailable when stopped.
+- Candidate adds bounded raw trade diagnostic replay with connection and known-loss semantics, five-market 30,000-event stress test, chart counters, offscreen-level disclosure and elimination of repeated chart serialization for identical source aggregates. Pending CI and exact deployment.
+
+Re-audit: five previously partial implementation requirements meet their documented functional acceptance conditions on PR 21; source-level count 37 implemented, 26 partial, 5 open. External/physical-device checks remain tracked and not waived. Candidate PR 22 additions do not change further counts before acceptance.

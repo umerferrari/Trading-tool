@@ -39,3 +39,5 @@ export function createClosedCandleCache(){
 }
 const sharedClosedCandleCache=createClosedCandleCache();
 export const cachedClosedCandles=sharedClosedCandleCache.get;
+export const chartCacheStats=sharedClosedCandleCache.stats;
+export function visibleLevels(levels,lo,hi){if(!levels||!Number.isFinite(lo)||!Number.isFinite(hi)||lo>=hi)return {visible:[],offscreen:[]};const all=[['Entry',levels.entry],['Stop',levels.stop],['Target',levels.target]].filter(([,v])=>Number.isFinite(v)&&v>0);return {visible:all.filter(([,v])=>v>=lo&&v<=hi),offscreen:all.filter(([,v])=>v<lo||v>hi).map(([name,v])=>({name,side:v<lo?'below':'above'}))};}
