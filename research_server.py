@@ -32,6 +32,11 @@ def status_payload(path, now=None):
         raw_d=raw_v.get('directional')
         raw_d=raw_d if isinstance(raw_d,dict) else {}
         v={'resolved':count(raw_v.get('resolved')),'directional':{side:{'trades':count(raw_d[side].get('trades')) if isinstance(raw_d.get(side),dict) else None} for side in ('long','short')}}
+        q=raw_v.get('quality')
+        if isinstance(q,dict):
+            coverage=numeric(q.get('resolved_coverage'))
+            v['quality']={k:count(q.get(k)) for k in ('expected_matured','expired_unresolved','current_pending','missing_prediction_windows','generation_lag_p95_ms')}
+            v['quality']['resolved_coverage']=coverage if coverage is not None and 0<=coverage<=1 else None
         return {**{k:x[k] for k in ('schema','status','checked_at_ms','market','interval','model_id')},'inference':i,'validation':v}
     except (OSError,ValueError,TypeError,AttributeError):return unavailable
 
