@@ -26,7 +26,7 @@ export function replayRows(rows,expected){
    last=row.now;connected=row.connected;observer.tick(state,last,connected);ticks++;
   }else throw Error('Unexpected evidence event');
  }
- if(!ticks||end.now!==last||end.connected!==connected)throw Error('Evidence has no final observed decision tick');
+ if(!ticks||rows.at(-2)?.kind!=='tick'||end.now!==last||end.connected!==connected)throw Error('Evidence has no final observed decision tick');
  const actual=observer.report(state,end.now,end.connected);
  const keys=['schema','started_ms','finished_ms','policies','ticks','healthy_ticks','observation_count','dropped_observations','observations','disconnected_after_enable','portfolios','no_exchange_orders','automatic_promotion'];
  for(const k of keys)if(JSON.stringify(actual[k])!==JSON.stringify(expected[k]))throw Error('Replayed '+k+' differs from recorded result');

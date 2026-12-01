@@ -10,6 +10,7 @@ export class ShadowJournal{
  }
  append(record){
   if(this.closed)throw Error('Evidence journal closed');
+  if(!record||typeof record!=='object'||Array.isArray(record)||Object.hasOwn(record,'seq'))throw Error('Invalid journal event');
   const buf=Buffer.from(JSON.stringify({seq:this.count,...record})+'\n');
   if(this.bytes+buf.length>this.maxBytes||this.count>=this.maxRecords)throw Error('Evidence limit exceeded; incomplete capture');
   for(let n=0;n<buf.length;){const written=writeSync(this.fd,buf,n,buf.length-n);if(written<=0)throw Error('Journal write failed');n+=written;}
