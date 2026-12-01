@@ -77,26 +77,33 @@ def capture(browser,url,folder,reference=False):
             wait_dom(page,"document.querySelector('#paper-status').textContent.includes('PAUSED') && document.querySelector('#public-status').dataset.state==='unavailable'")
             for workspace in CONTRACT['workspaces']:
                 page.locator('[data-workspace='+workspace+']').click()
-                if workspace in ('overview','markets'):
-                    # Baseline and candidate use the same documented Latest action.
-                    # Candidate initial paint is independently required before that action.
-                    if not reference:wait_dom(page,PAINTED)
-                    page.locator('#chart-reset').click()
-                    wait_dom(page,PAINTED)
+                if workspace in ('overview','markets') and not reference:wait_dom(page,PAINTED)
                 if workspace in ('opportunities','analytics'):
                     wait_dom(page,"document.querySelectorAll('#liquidity tr').length===5")
                 if workspace=='analytics':
                     wait_dom(page,"document.querySelectorAll('#corr tr').length===5 && document.querySelectorAll('#volatility tr').length===5")
                 if workspace=='health':
                     wait_dom(page,"[...document.querySelectorAll('#quality tr')].filter(r=>r.textContent.includes('READY')).length===5")
+                # Explicit full-document viewport avoids the screenshot API changing
+                # layout dimensions while the canvas compositor is painting.
+                page.evaluate('window.scrollTo(0,0)')
+                height=page.evaluate('Math.max(innerHeight,document.documentElement.scrollHeight)')
+                page.set_viewport_size({'width':viewport['width'],'height':height})
+                page.evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
+                if workspace in ('overview','markets'):
+                    if not reference:wait_dom(page,PAINTED)
+                    page.locator('#chart-reset').click()
+                    wait_dom(page,PAINTED)
                 page.evaluate('window.scrollTo(0,0)')
                 page.mouse.move(0,0)
                 page.wait_for_timeout(350)
-                assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+                if workspace in ('overview','markets'):wait_dom(page,PAINTED)
+                assert page.evaluate('document.documentElement.scrollWidth<=innerWidth && document.documentElement.scrollHeight<=innerHeight')
                 name=f"{workspace}-{viewport['width']}.png"
                 masks=[page.locator(s) for s in CONTRACT['masked_selectors'] if page.locator(s).is_visible()]
-                page.screenshot(path=str(folder/name),full_page=True,animations='disabled',caret='hide',mask=masks,mask_color='#20110e')
+                page.screenshot(path=str(folder/name),full_page=False,animations='disabled',caret='hide',mask=masks,mask_color='#20110e')
                 records.append(name)
+                page.set_viewport_size(viewport)
             assert not errors,errors
         finally:context.close()
     return records
