@@ -1,8 +1,8 @@
 # Consolidated completion plan — Ferrari Quant Desk
 
-Baseline: 68 audit findings, 38 implemented, 25 partial, 5 open, as recorded in the updated remediation register. All 30 outstanding findings must retain their existing status until their acceptance criteria are demonstrated. This plan is not a claim of 100% completion.
+Baseline: 68 audit findings, 40 implemented, 23 partial, 5 open, as recorded in the updated remediation register. All 28 outstanding findings must retain their existing status until their acceptance criteria are demonstrated. This plan is not a claim of 100% completion.
 
-## Acceptance matrix: all 25 partial findings
+## Acceptance matrix: all 23 partial findings
 
 | ID | Remaining work | Required evidence / dependency |
 |---|---|---|
@@ -14,8 +14,6 @@ Baseline: 68 audit findings, 38 implemented, 25 partial, 5 open, as recorded in 
 | UX-06 | Consistent loading, stale, unavailable, recovery and error presentation | Fixture and actual browser state transitions |
 | UX-07 | Responsive readable tables, cards and keyboard scroll regions | 390, 768, 1440 px plus zoom/text enlargement, manual table semantics |
 | UX-08 | Consolidate repeated caveats and distinguish data/strategy/portfolio states | Copy review with no lost safety information |
-| UX-11 | Define and apply spacing, typography, color, control and state tokens | Component inventory, visual comparison, automated contrast checks |
-| UX-12 | Review every research workspace including empty, unavailable and populated states | Captured representative screenshots and manual review |
 | CH-08 | Bind overlays to committed position or explicitly hypothetical watch setup, test level geometry and switching | Unit and browser tests for entry/stop/target, market changes, stale state and offscreen levels |
 | CH-10 | Avoid unchanged drawing and aggregation, preserve chart correctness | Render counters, profile, visual regression |
 | TR-01 | Deliver fresh, market-bound prospective model observations with feature explanations and eligibility gates | Actual worker output and independently validated model before any model-authorized paper entries |
@@ -56,3 +54,5 @@ Decisions: retain GitHub Pages for the static site and separate local workers; r
 PF-05 is implemented at source-level; large-ledger performance profiling remains under PF-07. The PR 15 exact deployed revision passed bounded E2E; new revisions must be independently verified.
 
 Re-audit: MD-02, MD-03, MD-09, TR-10 and BE-04 meet functional acceptance, with actual PR 21 exact-release and worker evidence. Physical-device timing, independent reference, sustained model validation and hosted operations remain in their distinct acceptance rows. This does not certify production readiness.
+
+PR 24 exact deployment and extended acceptance passed; UX-11 and UX-12 functional token/component documentation and research-state evidence meet local acceptance. Independent visual/accessibility gates remain open/partial under their distinct rows. PR 25 remains a candidate until exact checks pass.

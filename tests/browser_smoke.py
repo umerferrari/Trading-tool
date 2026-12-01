@@ -81,10 +81,11 @@ def main():
             errors = []
             page.on('pageerror', lambda err: errors.append(str(err)))
             sockets = []
+            hold_reconnect = False
 
             def route(ws):
                 sockets.append(ws)
-                fixture(ws)
+                if not hold_reconnect: fixture(ws)
 
             page.route_web_socket('wss://api.hyperliquid.xyz/ws', route)
             page.route('https://api.hyperliquid.xyz/info', lambda r: r.fulfill(status=503, headers={'access-control-allow-origin':'*'}, body='unavailable fixture'))
@@ -132,6 +133,9 @@ def main():
                 wait_dom(page, "document.querySelector('#chart-engine').value==='professional' && document.querySelector('#pro-chart canvas')!==null")
                 page.locator('#chart-period').select_option('5')
                 wait_dom(page, "document.querySelector('#pro-chart-detail').textContent.includes('BTC ·')")
+                assert page.locator('#chart-in').is_enabled() and page.locator('#chart-reset').is_enabled()
+                page.locator('#chart-in').click()
+                page.locator('#chart-reset').click()
                 page.locator('#chart-engine').select_option('canvas')
                 assert page.locator('#candle').is_visible()
             if evidence:
@@ -190,7 +194,7 @@ def main():
                 a1=re.search(r'Canvas (\d+) draws / (\d+) skips · Professional (\d+) conversions / (\d+) series writes',stats['a'])
                 a2=re.search(r'Canvas (\d+) draws / (\d+) skips · Professional (\d+) conversions / (\d+) series writes',stats['b'])
                 assert a1 and a2 and a1[1]==a2[1] and int(a2[2])>int(a1[2]) and a1[3]==a2[3] and a1[4]==a2[4]
-            retained=page.evaluate("""async () => {const {openArchive,saveRun,readArchiveInfo}=await import('/opportunity-archive.mjs');const {openTapeArchive,appendTape,readTape}=await import('/raw-tape-archive.mjs');const db=await openArchive(indexedDB,'qa-retention');for(let i=0;i<22;i++)await saveRun(db,{id:'r'+i,updated:i+1,events:[],observations:[],known:[],outcomes:[]});const x=await readArchiveInfo(db);db.close();const raw=await openTapeArchive(indexedDB,'qa-raw-retention');await appendTape(raw,Array.from({length:1002},(_,i)=>({run:'qa',kind:'attempt',received:i,raw:null})));const r=await readTape(raw);raw.close();return {runs:x.runs.length,evicted:x.evictedRuns,first:x.runs[0].id,raw:r.retained,rawEvicted:r.evicted,rawFirst:r.records[0].received};}""")
+            retained=page.evaluate("""async () => {const {openArchive,saveRun,readArchiveInfo}=await import('/opportunity-archive.mjs');const {openTapeArchive,appendTape,readTape}=await import('/raw-tape-archive.mjs');const db=await openArchive(indexedDB,'qa-retention');for(let i=0;i<22;i++)await saveRun(db,{id:'r'+i,updated:i+1,events:[],observations:[],known:[],outcomes:[]});let rejected=false;try{await saveRun(db,{id:'bad',updated:1000,events:[()=>{}]});}catch{rejected=true;}const x=await readArchiveInfo(db);if(!rejected||x.runs.some(r=>r.id==='bad'))throw Error('Failed archive write changed committed records');db.close();const raw=await openTapeArchive(indexedDB,'qa-raw-retention');await appendTape(raw,Array.from({length:1002},(_,i)=>({run:'qa',kind:'attempt',received:i,raw:null})));const r=await readTape(raw);raw.close();return {runs:x.runs.length,evicted:x.evictedRuns,first:x.runs[0].id,raw:r.retained,rawEvicted:r.evicted,rawFirst:r.records[0].received};}""")
             assert retained=={'runs':20,'evicted':2,'first':'r21','raw':1000,'rawEvicted':2,'rawFirst':2}
             assert 'WAIT' in page.locator('#opportunities').inner_text()
             assert page.locator('#paper-panel').is_hidden()
@@ -323,11 +327,20 @@ def main():
                 page.screenshot(path=str(evidence/'overview-mobile.png'), full_page=True)
                 stats=page.evaluate("({viewport:{width:innerWidth,height:innerHeight},longTaskMs:window.qaLongTasks||[],domNodes:document.querySelectorAll('*').length,navigation:performance.getEntriesByType('navigation').map(x=>({domContentLoaded:x.domContentLoadedEventEnd,load:x.loadEventEnd}))})")
                 (evidence/'fixture-performance.json').write_text(json.dumps(stats,indent=2))
+            page.locator('[data-workspace=analytics]').click()
+            wait_dom(page, "!document.querySelector('#export').disabled")
+            # Hold incoming data on automatic retries until the explicit user reconnect.
+            # Record the disconnect transition before the one-second retry, without weakening the assertion.
+            page.evaluate("""() => {window.qaDisconnect=null;const status=document.querySelector('#status');new MutationObserver(()=>{if(status.textContent==='DISCONNECTED')window.qaDisconnect={state:status.dataset.state,price:document.querySelector('#price').textContent,exportDisabled:document.querySelector('#export').disabled};}).observe(status,{childList:true,subtree:true,attributes:true});}""")
+            hold_reconnect = True
             sockets[-1].close()
-            wait_dom(page, "document.querySelector('#status').textContent==='DISCONNECTED'")
+            wait_dom(page, 'window.qaDisconnect!==null')
+            assert page.evaluate('window.qaDisconnect')=={'state':'unavailable','price':'—','exportDisabled':True}
             assert page.locator('#export').is_disabled()
+            hold_reconnect = False
             page.locator('#reconnect').click()
             wait_dom(page, "document.querySelector('#status').textContent.includes('LIVE MIDS / BOOK LIVE')")
+            page.locator('[data-workspace=overview]').click()
             if evidence and os.environ.get('QA_AXE_PATH'):
                 from accessibility_audit import audit
                 audit(page,evidence,Path(os.environ['QA_AXE_PATH']).resolve())

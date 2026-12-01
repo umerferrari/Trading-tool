@@ -1,0 +1,15 @@
+# Sampled-depth round-trip research
+
+Use the public Hyperliquid l2Book REST endpoint to collect bounded, market-bound displayed-depth snapshots while observing a setup. No authentication, order submission or trading credentials.
+
+```bash
+python roundtrip_replay.py --capture-market BTC --count 600 --period-ms 500 --output btc-depth.json
+```
+
+Export the browser opportunity journal and select a retained detection ID. The capture must span detection and its five-complete-minute forward observation endpoint.
+
+```bash
+python roundtrip_replay.py --journal ferrari-opportunity-journal.json --observation-id 'BTC:...:baseline:long' --capture btc-depth.json --output replay.json
+```
+
+The fixed quantity is reference notional divided by the recorded entry estimate. A long buys at asks and sells at bids; a short sells at bids and covers at asks. Each leg selects the first available snapshot after decision plus assumed latency, subject to maximum delay. Each leg sweeps sampled visible depth and pays assumed fees. Partial or missing depth returns null hypothetical P&L. No best-future-price selection. Observed candle movement remains distinct from this conditional execution approximation. No stop/target ordering, funding, liquidation, queue priority, own market impact, authenticated imported provenance, or proof of actual fills/edge. The default capture of two samples is connectivity evidence only. Independent strategy validation remains outstanding.
