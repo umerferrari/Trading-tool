@@ -26,3 +26,13 @@ class ServerTests(unittest.TestCase):
             p.write_text('{');self.assertEqual(status_payload(p,1000)['status'],'unavailable')
             p.write_text(json.dumps({'schema':1,'status':'shadow research only','checked_at_ms':1001}))
             self.assertEqual(status_payload(p,1000)['status'],'unavailable')
+
+    def test_explanation_projection_rejects_invalid_sums_and_strips_private_fields(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/'status.json'
+            model={'margin':.1,'bias':.1,'contributions':[0.,0.,0.,0.],'private':'hidden'}
+            e={'method':'native_tree_raw_margin','values':[0.,0.,.01,0.],'xgboost':model,'lightgbm':model,'private':'hidden'}
+            x={'schema':1,'status':'shadow research only','checked_at_ms':1000,'market':'BTC','interval':'1m','model_id':'a'*64,'inference':{'explanation':e}}
+            p.write_text(json.dumps(x));r=status_payload(p,1100)['inference']['explanation']
+            self.assertNotIn('private',r);self.assertNotIn('private',r['xgboost'])
+            model['margin']=10.;p.write_text(json.dumps(x));self.assertIsNone(status_payload(p,1100)['inference']['explanation'])

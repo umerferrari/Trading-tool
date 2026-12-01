@@ -46,3 +46,5 @@ main{align-items:start}.chart-attribution{display:block;margin:10px 0 6px}a{colo
  .desk-nav button:last-child{grid-column:1/-1}
  .paper-table-region th,.paper-table-region td{padding:8px 6px}
 }
+
+#continuous-explanation{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;color:var(--text);line-height:1.6}

@@ -1,6 +1,8 @@
 name: release-live-acceptance
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       expected_commit:
@@ -17,7 +19,7 @@ jobs:
       # PR jobs check the actual current production base, never candidate tests against an older deployed page.
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && github.base_ref || inputs.expected_commit }}
+          ref: ${{ github.event_name == 'pull_request' && github.base_ref || github.event_name == 'workflow_dispatch' && inputs.expected_commit || github.sha }}
       - name: Bind acceptance to checked-out production revision
         run: echo "EXPECTED_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
       - uses: actions/setup-python@v5
@@ -40,7 +42,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: live-soak-evidence
+          name: live-soak-evidence-${{ github.run_attempt }}
           path: qa-live-evidence
           if-no-files-found: warn
           retention-days: 14
