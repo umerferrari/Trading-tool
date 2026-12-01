@@ -1,8 +1,8 @@
 # Consolidated completion plan — Ferrari Quant Desk
 
-Baseline: 68 audit findings, 40 implemented, 23 partial, 5 open, as recorded in the updated remediation register. All 28 outstanding findings must retain their existing status until their acceptance criteria are demonstrated. This plan is not a claim of 100% completion.
+Baseline: 68 audit findings, 43 implemented, 20 partial, 5 open, as recorded in the updated remediation register. All 25 outstanding findings must retain their existing status until their acceptance criteria are demonstrated. This plan is not a claim of 100% completion.
 
-## Acceptance matrix: all 23 partial findings
+## Acceptance matrix: all 20 partial findings
 
 | ID | Remaining work | Required evidence / dependency |
 |---|---|---|
@@ -11,14 +11,11 @@ Baseline: 68 audit findings, 40 implemented, 23 partial, 5 open, as recorded in 
 | UX-03 | Refine hierarchy across all seven workspaces | Desktop/tablet/mobile screenshot review and task walkthroughs |
 | UX-04 | Reduce diagnostic density and make research details progressively disclosed | Task-based usability review with representative users |
 | UX-05 | Keyboard, focus order, contrast and screen-reader checks | Automated axe plus manual assistive-technology testing |
-| UX-06 | Consistent loading, stale, unavailable, recovery and error presentation | Fixture and actual browser state transitions |
 | UX-07 | Responsive readable tables, cards and keyboard scroll regions | 390, 768, 1440 px plus zoom/text enlargement, manual table semantics |
-| UX-08 | Consolidate repeated caveats and distinguish data/strategy/portfolio states | Copy review with no lost safety information |
 | CH-08 | Bind overlays to committed position or explicitly hypothetical watch setup, test level geometry and switching | Unit and browser tests for entry/stop/target, market changes, stale state and offscreen levels |
 | CH-10 | Avoid unchanged drawing and aggregation, preserve chart correctness | Render counters, profile, visual regression |
 | TR-01 | Deliver fresh, market-bound prospective model observations with feature explanations and eligibility gates | Actual worker output and independently validated model before any model-authorized paper entries |
 | TR-02 | Implement and validate symmetric short paper accounting, costs and risk controls | Separate signed-direction test cases, replay and prospective validation; no exchange order path |
-| TR-04 | Restore historical observations and cross-run setup lifecycle without duplicate detections | Reload, expiry, retention and multi-tab tests |
 | TR-05 | Distinguish observed close movement from executable, cost-aware hypothetical outcomes | Reproducible replay with fee/depth/latency assumptions; no fabricated fills |
 | PF-02 | Skip unchanged analytics chart redraw, minimize hidden work | Render counts and live browser profiling |
 | PF-07 | Define and verify device/feed performance budgets | Documented test machine, load, long tasks and duration; sustained measurements |
@@ -56,3 +53,5 @@ PF-05 is implemented at source-level; large-ledger performance profiling remains
 Re-audit: MD-02, MD-03, MD-09, TR-10 and BE-04 meet functional acceptance, with actual PR 21 exact-release and worker evidence. Physical-device timing, independent reference, sustained model validation and hosted operations remain in their distinct acceptance rows. This does not certify production readiness.
 
 PR 24 exact deployment and extended acceptance passed; UX-11 and UX-12 functional token/component documentation and research-state evidence meet local acceptance. Independent visual/accessibility gates remain open/partial under their distinct rows. PR 25 remains a candidate until exact checks pass.
+
+UX-06, UX-08 and TR-04 source-level closure staged following PR 25 exact acceptance and PR 26 browser evidence. Manual visual/accessibility, independent reference, funding/strategy validation, physical performance, hosting and independent review remain separately tracked. PR 27 candidate requires complete CI and deployment acceptance.
