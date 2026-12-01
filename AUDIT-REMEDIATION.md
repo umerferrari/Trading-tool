@@ -6,22 +6,22 @@ Official references: [Hyperliquid subscriptions](https://hyperliquid.gitbook.io/
 
 | ID | Status | Evidence / remaining gate |
 |---|---|---|
-| MD-01 | Partial | Real REST/WS overlap passed; single-candle CLI and bounded operator-reference CSV comparison staged. Independent TradingView dataset still required. |
-| MD-02 | Partial | Event-driven quote updates; bounded live feed latency capture staged; true exchange-to-screen latency remains unmeasured. |
+| MD-01 | Partial | Verified REST/WS overlap comparison now includes trade size and side in addition to price; authorized independent TradingView reference remains outstanding. |
+| MD-02 | Partial | Browser queue-to-quote DOM update timing instrumented, with fixture acceptance. Actual display paint, clock calibration and prolonged live timing acceptance remain. |
 | MD-03 | Partial | Same-block conflicting prices display a range and no single last price; conflicting identity latches a fault. Authoritative within-block ordering remains unknown. |
 | MD-04 | Implemented | composite trade dedupe key; fixture regression |
 | MD-05 | Implemented | 120 closed candles per market REST initialization; deployed E2E confirmed 5/5 history sources. No guarantee of complete future windows. |
 | MD-06 | Implemented | preserve candle history on reconnect and merge backfill, clear live quotes |
 | MD-07 | Implemented | entire malformed book rejected; fixture regression |
 | MD-08 | Partial | bounded retained tape increased to 2,000; still not a complete flow archive |
-| MD-09 | Partial | Repeated bounded live post-subscription event-to-receipt median rolling p95 measurements 385ms and 623ms. Clock-aware exchange-to-screen measurement and prolonged acceptance remain. |
+| MD-09 | Partial | Bounded post-subscription event-to-receipt median rolling p95 measurements 385, 623 and 589 ms; separate browser queue-to-DOM diagnostic implemented. Not exchange-to-screen latency. |
 | MD-10 | Implemented | Metadata validates exact market szDecimals and displays permitted perpetual order-price precision. Actual mark/mid observations are not rounded into order ticks. Unit and remote browser fixture tests passed. |
 | UX-01 | Implemented | seven distinct workspaces with hidden inactive sections |
 | UX-02 | Implemented | workspace switches replace anchor scroll |
 | UX-03 | Partial | Overview hierarchy revised; 21 fixture screenshot combinations reviewed. Dense tables and mobile scrolling remain. |
 | UX-04 | Partial | partitioned diagnostics; usability research pending |
-| UX-05 | Partial | Keyboard-focusable table regions and automated axe gate passed; manual accessibility and assistive technology review still required. |
-| UX-06 | Partial | history and reconciliation loading states; comprehensive skeleton/error design pending |
+| UX-05 | Partial | Keyboard skip navigation, reduced-motion styles, focusable table regions and automated accessibility checks passed; manual screen-reader and accessibility acceptance remain. |
+| UX-06 | Partial | Quote age, exchange versus receipt time, disconnect and integrity-fault messaging verified; other loading and error states still require review. |
 | UX-07 | Partial | Mobile opportunity records now stack with field labels; zero page-level overflow in fixture scans. Other wide tables retain focusable scrolling. |
 | UX-08 | Partial | separated research from overview; copy review pending |
 | UX-09 | Implemented | Sortable five-market watchlist; remote fixture selection/sorting and deployed five-market controls passed. |
@@ -35,9 +35,9 @@ Official references: [Hyperliquid subscriptions](https://hyperliquid.gitbook.io/
 | CH-05 | Implemented | 1m, 5m and 15m complete UTC-aligned aggregation, gap and partial-bucket tests; bounded to retained history |
 | CH-06 | Implemented | volume bars |
 | CH-07 | Implemented | time-proportional x coordinates preserve gaps |
-| CH-08 | Partial | Paper levels displayed; exhaustive level placement and manual chart review pending. |
+| CH-08 | Partial | Committed paper position levels override hypothetical watch levels, with threshold and labeling regression tests passed. Exhaustive visual geometry/interaction checks remain. |
 | CH-09 | Implemented | DPR-aware canvas; remote browser chart rendering passed; other canvases remain outside scope. |
-| CH-10 | Partial | candle redraw only when data changes; other visible charts remain periodic |
+| CH-10 | Partial | Unchanged book, heat, network, filter and flow draws skipped with input cache and regression coverage; profiling and chart aggregation optimization remain. |
 | TR-01 | Partial | Fresh market-matched ML shadow candidate displayed in opportunity workspace; no model-authorized entries. |
 | TR-02 | Partial | Separate prospective long/short evaluation and directional research gates implemented; browser paper execution remains long-only, no validated short edge. |
 | TR-03 | Implemented | eligibility includes paused/halt, global feed, positions, candle, cash and loss gates |
@@ -47,12 +47,12 @@ Official references: [Hyperliquid subscriptions](https://hyperliquid.gitbook.io/
 | TR-07 | Implemented | Adaptive paper policy scales closed-minute volatility, bounded risk threshold and 2x target; frozen per-position parameters and malformed checkpoint rejection tested. No claim of profitability or guaranteed exit price. |
 | TR-08 | Implemented | Optional adaptive paper mode requires aligned complete closed 5m and 15m trends. Missing history blocks setup; directional context and eligibility tests passed. No validated edge. |
 | TR-09 | Open | independently established strategy edge; no such claim |
-| TR-10 | Partial | explicit portfolio rejection reasons; comprehensive feature explainability pending |
+| TR-10 | Partial | Actual evaluated scanner/portfolio gates, observed values and thresholds exposed in candidate UI. New tests pending; no causal ML explanation claim. |
 | PF-01 | Implemented | incremental table cells in ui.mjs and paper-view.mjs |
-| PF-02 | Partial | hidden canvas redraws skipped, candle update key; full optimization pending |
+| PF-02 | Partial | Unchanged diagnostic canvas drawing skipped and hidden panels not drawn. Regression and browser suite passed; sustained performance evidence remains. |
 | PF-03 | Implemented | Paper tick and analytics are separated; bounded Web Worker request queue and fallback; local regression tests pass. |
 | PF-04 | Partial | Batch per-market trade sorting/trimming and composite deduplication verified; cached retained-window flow and single-pass heatmap. Full stream indexing remains. |
-| PF-05 | Partial | skip inactive empty portfolio transactions and unchanged checkpoint writes; clone/serialize active state still occurs |
+| PF-05 | Implemented | Shared immutable existing records, isolated mutable containers, unchanged-state detection before serialization, and validated atomic IndexedDB commit on changes. Three focused tests and browser regression passed. Large-ledger performance budgets tracked separately under PF-07. |
 | PF-06 | Implemented | Asynchronous IndexedDB checkpoint commits under document Web Lock; legacy migration, committed-write recovery, reload halt and second-tab protection passed in remote fixture. Browser storage remains local and can be evicted. |
 | PF-07 | Partial | Fixture navigation/long-task evidence collected; no long tasks observed in that capture. No prolonged production budget acceptance. |
 | PF-08 | Implemented | Web Worker analytics with bounded coalescing, stale-result invalidation, timeout and fallback; four focused local tests. |
@@ -61,16 +61,16 @@ Official references: [Hyperliquid subscriptions](https://hyperliquid.gitbook.io/
 | BE-03 | Implemented | Five-market scheduled report generation and selector; real BTC candidate training passed, gates not passed; explicit unavailable report supported. |
 | BE-04 | Partial | Local read-only combined backend research and paper state API verified; separate virtual ledgers, no unified execution state. |
 | BE-05 | Implemented | Independent local sampled-mid paper process verified on actual public feed; persisted ticks advanced after browser closure, restart paused, stop unavailable. Always-on hosting separately open under BE-01. |
-| BE-06 | Open | Sustained prospective real-market validation not established. Explicit coverage, missing windows, current pending and expired unresolved diagnostics staged for CI; no promotion. |
+| BE-06 | Open | Actual bounded live worker demonstrated one resolved prospective outcome, zero missed windows and one current pending prediction. Sustained independent validation is still absent; no promotion. |
 | BE-07 | Open | independent security audit |
 | BE-08 | Open | authorized actual testnet execution |
 | BE-09 | Partial | Local worker heartbeat age and unavailable-state health CLI, tests pass; no hosted monitor or uptime measurements. |
 | BE-10 | Implemented | Stopped-worker checksum bundle and frozen model/ledger identity restore tested with real fitted XGBoost/LightGBM fixture models and prospective continuity. Actual hosted disaster recovery remains untested (BE-01). |
-| QA-01 | Implemented | Exact deployed commit cf720fa6f343fe01994be1157508c8408957db45 and unmocked browser E2E verified; post-merge 41af1b33 check pending. |
-| QA-02 | Partial | Deployed browser requires matching REST/WS trade overlap and 5/5 history; passed. Independent TradingView reference parity pending. |
+| QA-01 | Implemented | Exact production revision c7e8375a15e254f8f4db55cfa7768f3d223e93d1 verified with real public browser. Candidate PR 14 merged afterward; new revision requires its own exact acceptance. |
+| QA-02 | Partial | Exchange overlap comparison and actual public browser passed; independent TradingView reference not available. |
 | QA-03 | Partial | 21 fixture screenshots reviewed and archived; no maintained screenshot regression baseline. |
 | QA-04 | Partial | 21 automated axe scans reported zero violations and no page overflow; 24 incomplete checks require manual review. |
-| QA-05 | Partial | Real public feed 60/60 healthy samples across 60.397 seconds, zero recorded page errors and long tasks, persisted preference recovery passed. Not prolonged uptime; longer soak and fault recovery acceptance remain. |
+| QA-05 | Partial | Latest bounded live soak 60/60 healthy, zero recorded long tasks and page errors; not sustained uptime. |
 | QA-06 | Implemented | Predeployment fixture and axe gate passed; prior release actually deployed and tested. |
 | QA-07 | Implemented | Release stamp and exact expected commit verified on live run 46499781091; newer revision requires its own acceptance. |
 | QA-08 | Partial | Browser fixture screenshot and performance evidence collected; sustained device/live profiling still required. |
@@ -141,3 +141,10 @@ Scope: integrity failure handling, worker-based analytics, five-market historica
 - [PR 13 actual model recovery fixture](https://github.com/umerferrari/Trading-tool/actions/runs/46608205938/job/142506318832) passed, including frozen candidate artifacts, ledger recovery, lock and tamper checks. All three workflows passed; merged as c6a3e6945467ddf5e4e21143bd92f6fb75218516. 205 distinct regression tests on that verified revision.
 - Source-level register: 31 implemented, 32 partial, 5 open. Prospective quality additions staged: count matured windows, missing predictions, expired unresolved and current pending separately, and generation delay. This does not demonstrate sustained coverage or profitability. New tests and exact post-merge public acceptance require CI before further claims.
 - No actual exchange orders, paid resources, external security reviewer or always-on host provisioned. Independent TradingView reference and sustained strategy validation remain required.
+
+## Consolidated acceptance update — December 1, 2026
+
+- PR 14 merged as `9b8c9384d11fb6d367de5030c5a51fd1b89a3e5f` after all four workflows passed. [Offline/browser](https://github.com/umerferrari/Trading-tool/actions/runs/46624200127), [research](https://github.com/umerferrari/Trading-tool/actions/runs/46624200346), [security](https://github.com/umerferrari/Trading-tool/actions/runs/46624200173), [live acceptance](https://github.com/umerferrari/Trading-tool/actions/runs/46624200302). 116 JS plus 103 distinct Python regression cases = 219. Zero serious/critical axe findings and document overflow in fixture acceptance. No independent accessibility/security certification.
+- [Actual public E2E](https://github.com/umerferrari/Trading-tool/actions/runs/46624200302/job/142561504457) targeted the preceding production revision; 60/60 healthy samples, median rolling p95 post-subscription event-to-receipt 589ms, zero recorded long tasks and page errors. Not the newly merged candidate's deployment evidence. Every main revision now triggers the gated Pages workflow.
+- [Continuous ML smoke](https://github.com/umerferrari/Trading-tool/actions/runs/46624200302/job/142561503758): one resolved target, one current pending, zero missing/expired windows, generation-lag p95 42828ms. Bounded test only. [Backend process smoke](https://github.com/umerferrari/Trading-tool/actions/runs/46624200302/job/142561503980): ticks 2 to 4 after browser closure, paused restart, read-only status. Real-market candidate research gates failed. No model promotion or actual orders.
+- Source-level register: 32 implemented, 31 partial, 5 open (68). PF-05 implementation gate satisfied; large-ledger performance still tracked. Candidate decision-evidence and ambiguous last quote changes staged for separate CI; no claim of their acceptance yet. No paid hosting or independent security review provisioned; authorized independent reference data, persistent host, sustained prospective validation and signed testnet lifecycle remain required.
