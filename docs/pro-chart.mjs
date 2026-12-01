@@ -32,5 +32,5 @@ export function professionalChart(){
   chart.subscribeCrosshairMove(p=>{if(selected())describe(p.seriesData.get(prices)||rows.length&&{time:rows.at(-1).t/1000,open:rows.at(-1).o,high:rows.at(-1).h,low:rows.at(-1).l,close:rows.at(-1).c});});
   mode.querySelector('option[value=professional]').disabled=false;mode.value='professional';visibility();sync(true);
  }).catch(()=>{chart?.remove();chart=null;mode.value='canvas';visibility();});
- return {update(data,coin,t,levels){const reset=symbol!==coin;raw=data;symbol=coin;now=t;overlay=levels;sync(reset);},stats:()=>({conversions,seriesWrites})};
+ return {update(data,coin,t,levels){const reset=symbol!==coin;raw=data;symbol=coin;now=t;overlay=levels;sync(reset);},stats:()=>({conversions,seriesWrites,activeLines:selected()&&host.clientWidth?lines.length:0})};
 }

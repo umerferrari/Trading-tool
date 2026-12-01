@@ -43,12 +43,12 @@ def observation(journal,key):
         if not isinstance(events,list) or len(events)>250:raise ValueError('Invalid observations')
         found.extend(e for e in events if isinstance(e,dict) and e.get('event')=='DETECTED' and e.get('id')==key)
     if not found:raise ValueError('Observation not retained')
-    fields=('id','coin','direction','firstSeen','entry')
+    fields=('id','coin','direction','firstSeen','entry','stop','target')
     first={k:found[0].get(k) for k in fields}
     if any({k:x.get(k) for k in fields}!=first for x in found):raise ValueError('Conflicting observation')
     return first
 
-def roundtrip(event,capture,notional=250.,latency_ms=100,max_delay_ms=1000,fee_bps=5.):
+def roundtrip(event,capture,notional=250.,latency_ms=100,max_delay_ms=1000,fee_bps=5.,exit_policy='horizon',max_gap_ms=2000):
     coin,direction,t=event.get('coin'),event.get('direction'),event.get('firstSeen')
     if coin not in COINS or direction not in ('long','short') or type(t) is not int or not 0<t<8_640_000_000_000_000:
         raise ValueError('Invalid directional observation')
@@ -59,17 +59,46 @@ def roundtrip(event,capture,notional=250.,latency_ms=100,max_delay_ms=1000,fee_b
     notional=positive(notional);quantity=notional/positive(event.get('entry'))
     if notional>100000 or not 1e-12<=quantity<=1e12:raise ValueError('Invalid quantity')
     end=(t//60000+1)*60000+300000
+    if exit_policy not in ('horizon','observed-thresholds') or type(max_gap_ms) is not int or not 250<=max_gap_ms<=10000:raise ValueError('Invalid exit policy or sampling gap')
+    stop=target=None
+    if exit_policy=='observed-thresholds':
+        ref=positive(event.get('entry'));stop=positive(event.get('stop'));target=positive(event.get('target'))
+        if not (stop<ref<target if direction=='long' else target<ref<stop):raise ValueError('Invalid frozen directional thresholds')
     books=parse_capture(capture,coin)
     result={'schema':1,'mode':'hypothetical snapshot round-trip only','observation_id':event.get('id'),'market':coin,
             'direction':direction,'entry_decision_ms':t,'exit_decision_ms':end,'quantity':quantity,
             'reference_notional_usd':notional,'fee_bps_per_side':fee_bps,'latency_ms':latency_ms,
-            'max_snapshot_delay_ms':max_delay_ms,'entry':None,'exit':None,'net_pnl_usd':None,'net_return':None,
+            'max_snapshot_delay_ms':max_delay_ms,'exit_policy':exit_policy,'max_gap_ms':max_gap_ms if exit_policy=='observed-thresholds' else None,'exit_reason':None,'trigger_snapshot_ts':None,'entry':None,'exit':None,'net_pnl_usd':None,'net_return':None,
             'limitations':LIMITATIONS,'source_provenance':'Operator-provided capture, not independently authenticated'}
     entry=replay_order(books,t,'buy' if direction=='long' else 'sell',quantity,latency_ms,max_delay_ms,fee_bps)
     result['entry']=entry
     if entry['status']!='filled':return {**result,'status':'UNRESOLVED ENTRY / missing or partial depth'}
-    exit=replay_order(books,end,'sell' if direction=='long' else 'buy',quantity,latency_ms,max_delay_ms,fee_bps)
+    exit_side='sell' if direction=='long' else 'buy';decision=end;trigger=None;reason='fixed horizon';eligible=books
+    if exit_policy=='observed-thresholds':
+        result['limitations']='Sampled observed threshold order only, not intrainterval order; no funding, liquidation, own impact, queue or actual fills.'
+        result['frozen_stop']=stop;result['frozen_target']=target
+        ages={r['received_at_ms']:r['received_at_ms']-r['book']['time'] for r in capture['snapshots']}
+        previous=entry['snapshot_ts']
+        if ages[previous]>max_gap_ms:return {**result,'status':'UNRESOLVED ENTRY / stale source snapshot'}
+        observed=False
+        for book in books:
+            if book.ts<=previous:continue
+            if book.ts-previous>max_gap_ms or ages[book.ts]>max_gap_ms:
+                return {**result,'status':'UNRESOLVED THRESHOLD ORDER / missing or stale depth coverage','coverage_break_at_ms':book.ts}
+            if book.ts>=end:
+                observed=True;break
+            estimate=replay_order([book],book.ts,exit_side,quantity,0,0,fee_bps)
+            if estimate['status']!='filled':return {**result,'status':'UNRESOLVED THRESHOLD ORDER / partial liquidation depth','coverage_break_at_ms':book.ts}
+            px=estimate['vwap'];stop_hit=px<=stop if direction=='long' else px>=stop;target_hit=px>=target if direction=='long' else px<=target
+            previous=book.ts
+            if stop_hit or target_hit:
+                decision=trigger=book.ts;reason='observed stop' if stop_hit else 'observed target';eligible=[b for b in books if b.ts>trigger];observed=True;break
+        if not observed:return {**result,'status':'UNRESOLVED THRESHOLD ORDER / capture ended before outcome'}
+    result['exit_decision_ms']=decision;result['exit_reason']=reason;result['trigger_snapshot_ts']=trigger
+    exit=replay_order(eligible,decision,exit_side,quantity,latency_ms,max_delay_ms,fee_bps)
     result['exit']=exit
+    if exit_policy=='observed-thresholds' and exit['status']=='filled' and (ages[exit['snapshot_ts']]>max_gap_ms or exit['snapshot_ts']-previous>max_gap_ms):
+        return {**result,'status':'UNRESOLVED EXIT / stale or missing post-trigger coverage'}
     if exit['status']!='filled':return {**result,'status':'UNRESOLVED EXIT / missing or partial depth'}
     net=(exit['vwap']-entry['vwap'])*quantity*(1 if direction=='long' else -1)-entry['fee']-exit['fee']
     capital=entry['vwap']*quantity+entry['fee']
@@ -110,6 +139,7 @@ def main():
     p.add_argument('--capture',type=Path);p.add_argument('--output',type=Path,required=True)
     p.add_argument('--notional',type=float,default=250.);p.add_argument('--latency-ms',type=int,default=100)
     p.add_argument('--max-delay-ms',type=int,default=1000);p.add_argument('--fee-bps',type=float,default=5.)
+    p.add_argument('--exit-policy',choices=['horizon','observed-thresholds'],default='horizon');p.add_argument('--max-gap-ms',type=int,default=2000)
     a=p.parse_args()
     if a.capture_market:
         if a.journal or a.capture or a.observation_id:p.error('Choose capture or replay, not both')
@@ -117,7 +147,7 @@ def main():
         message=f"Captured {len(result['snapshots'])} actual public {a.capture_market} depth snapshots; no orders."
     else:
         if not all((a.journal,a.capture,a.observation_id)):p.error('Replay requires --journal, --capture, --observation-id')
-        result=roundtrip(observation(read_json(a.journal),a.observation_id),read_json(a.capture),a.notional,a.latency_ms,a.max_delay_ms,a.fee_bps)
+        result=roundtrip(observation(read_json(a.journal),a.observation_id),read_json(a.capture),a.notional,a.latency_ms,a.max_delay_ms,a.fee_bps,a.exit_policy,a.max_gap_ms)
         message=result['status']
     with a.output.open('x',encoding='utf-8') as out:json.dump(result,out,indent=2,allow_nan=False)
     print(message)

@@ -194,7 +194,7 @@ def main():
                 a1=re.search(r'Canvas (\d+) draws / (\d+) skips · Professional (\d+) conversions / (\d+) series writes',stats['a'])
                 a2=re.search(r'Canvas (\d+) draws / (\d+) skips · Professional (\d+) conversions / (\d+) series writes',stats['b'])
                 assert a1 and a2 and a1[1]==a2[1] and int(a2[2])>int(a1[2]) and a1[3]==a2[3] and a1[4]==a2[4]
-            retained=page.evaluate("""async () => {const {openArchive,saveRun,readArchiveInfo}=await import('/opportunity-archive.mjs');const {openTapeArchive,appendTape,readTape}=await import('/raw-tape-archive.mjs');const db=await openArchive(indexedDB,'qa-retention');for(let i=0;i<22;i++)await saveRun(db,{id:'r'+i,updated:i+1,events:[],observations:[],known:[],outcomes:[]});let rejected=false;try{await saveRun(db,{id:'bad',updated:1000,events:[()=>{}]});}catch{rejected=true;}const x=await readArchiveInfo(db);if(!rejected||x.runs.some(r=>r.id==='bad'))throw Error('Failed archive write changed committed records');db.close();const raw=await openTapeArchive(indexedDB,'qa-raw-retention');await appendTape(raw,Array.from({length:1002},(_,i)=>({run:'qa',kind:'attempt',received:i,raw:null})));const r=await readTape(raw);raw.close();return {runs:x.runs.length,evicted:x.evictedRuns,first:x.runs[0].id,raw:r.retained,rawEvicted:r.evicted,rawFirst:r.records[0].received};}""")
+            retained=page.evaluate("""async () => {const {openArchive,saveRun,readArchiveInfo}=await import('/opportunity-archive.mjs');const {openTapeArchive,appendTape,readTape}=await import('/raw-tape-archive.mjs');const db=await openArchive(indexedDB,'qa-retention');for(let i=0;i<22;i++)await saveRun(db,{id:'r'+i,updated:i+1,events:[],observations:[],known:[],outcomes:[]});let rejected=false;try{await saveRun(db,{id:'bad',updated:1000,events:[()=>{}]});}catch{rejected=true;}const x=await readArchiveInfo(db);if(!rejected||x.runs.some(r=>r.id==='bad'))throw Error('Failed archive write changed committed records');let aborted=false;const original=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(value,...rest){const req=original.call(this,value,...rest);if(this.name==='runs'&&value?.id==='abort-run'){const tx=this.transaction;req.addEventListener('success',()=>tx.abort(),{once:true});}return req;};try{await saveRun(db,{id:'abort-run',updated:2000,events:[],observations:[],known:[],outcomes:[]});}catch{aborted=true;}finally{IDBObjectStore.prototype.put=original;}const after=await readArchiveInfo(db);if(!aborted||JSON.stringify(after)!==JSON.stringify(x))throw Error('Aborted archive transaction changed committed data or eviction counter');db.close();const raw=await openTapeArchive(indexedDB,'qa-raw-retention');await appendTape(raw,Array.from({length:1002},(_,i)=>({run:'qa',kind:'attempt',received:i,raw:null})));const r=await readTape(raw);raw.close();return {runs:x.runs.length,evicted:x.evictedRuns,first:x.runs[0].id,raw:r.retained,rawEvicted:r.evicted,rawFirst:r.records[0].received};}""")
             assert retained=={'runs':20,'evicted':2,'first':'r21','raw':1000,'rawEvicted':2,'rawFirst':2}
             assert 'WAIT' in page.locator('#opportunities').inner_text()
             assert page.locator('#paper-panel').is_hidden()
@@ -304,7 +304,7 @@ def main():
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
             assert page.get_by_role('table',name='Paper setup candidates').get_by_role('row').count()==6
             page.set_viewport_size({'width':320,'height':844})
-            page.evaluate("document.documentElement.style.fontSize='125%'")
+            page.evaluate("document.documentElement.style.fontSize='200%'")
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
             page.evaluate("document.documentElement.style.fontSize=''")
             page.set_viewport_size({'width':390,'height':844})
@@ -344,6 +344,9 @@ def main():
             if evidence and os.environ.get('QA_AXE_PATH'):
                 from accessibility_audit import audit
                 audit(page,evidence,Path(os.environ['QA_AXE_PATH']).resolve())
+            if os.environ.get('REQUIRE_PRO_CHART') == '1':
+                from chart_overlay_acceptance import chart_overlay_acceptance
+                chart_overlay_acceptance(browser,fixture,wait_dom,evidence)
             assert not errors, errors
             print('PASS: fixture data, analytics, export, mobile layout, disconnect, reconnect')
             browser.close()
