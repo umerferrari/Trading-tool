@@ -14,7 +14,7 @@ Official references: [Hyperliquid subscriptions](https://hyperliquid.gitbook.io/
 | MD-06 | Implemented | preserve candle history on reconnect and merge backfill, clear live quotes |
 | MD-07 | Implemented | entire malformed book rejected; fixture regression |
 | MD-08 | Partial | bounded retained tape increased to 2,000; still not a complete flow archive |
-| MD-09 | Partial | Prior all-event p95 median 23,604.5ms; live post-subscription rolling p95 median 385ms in PR 9 bounded run. Not directly comparable; sustained clock-aware exchange-to-screen measurement remains. |
+| MD-09 | Partial | Repeated bounded live post-subscription event-to-receipt median rolling p95 measurements 385ms and 623ms. Clock-aware exchange-to-screen measurement and prolonged acceptance remain. |
 | MD-10 | Implemented | Metadata validates exact market szDecimals and displays permitted perpetual order-price precision. Actual mark/mid observations are not rounded into order ticks. Unit and remote browser fixture tests passed. |
 | UX-01 | Implemented | seven distinct workspaces with hidden inactive sections |
 | UX-02 | Implemented | workspace switches replace anchor scroll |
@@ -41,8 +41,8 @@ Official references: [Hyperliquid subscriptions](https://hyperliquid.gitbook.io/
 | TR-01 | Partial | Fresh market-matched ML shadow candidate displayed in opportunity workspace; no model-authorized entries. |
 | TR-02 | Partial | Separate prospective long/short evaluation and directional research gates implemented; browser paper execution remains long-only, no validated short edge. |
 | TR-03 | Implemented | eligibility includes paused/halt, global feed, positions, candle, cash and loss gates |
-| TR-04 | Partial | Async IndexedDB archive stores up to 20 page runs and 250 transitions per run; browser persistence/restore acceptance and cross-run active setup recovery remain. |
-| TR-05 | Partial | Observed five-complete-minute forward close relative to detection quote, gaps unresolved; local tests passed. Not a fill, cost-adjusted outcome, stop/target result or verified edge. Browser acceptance pending. |
+| TR-04 | Partial | Prior-session pending observations recovered from complete retained candles; reload/export acceptance passed. Cross-run active setup continuity and full archive retention remain. |
+| TR-05 | Partial | First valid observed outcome retained across reload and revised/missing history; real browser fixture recovery/export passed. Not cost-adjusted fills, stop/target results or verified edge. |
 | TR-06 | Implemented | Optional experimental paper policy computes cost-adjusted loss/target thresholds at entry and persists them; baseline remains selectable; fixture and threshold exit regression passed. No real order path. |
 | TR-07 | Implemented | Adaptive paper policy scales closed-minute volatility, bounded risk threshold and 2x target; frozen per-position parameters and malformed checkpoint rejection tested. No claim of profitability or guaranteed exit price. |
 | TR-08 | Implemented | Optional adaptive paper mode requires aligned complete closed 5m and 15m trends. Missing history blocks setup; directional context and eligibility tests passed. No validated edge. |
@@ -51,7 +51,7 @@ Official references: [Hyperliquid subscriptions](https://hyperliquid.gitbook.io/
 | PF-01 | Implemented | incremental table cells in ui.mjs and paper-view.mjs |
 | PF-02 | Partial | hidden canvas redraws skipped, candle update key; full optimization pending |
 | PF-03 | Implemented | Paper tick and analytics are separated; bounded Web Worker request queue and fallback; local regression tests pass. |
-| PF-04 | Partial | Retained tape flow uses cached sliding window on unchanged arrays; heatmap bins computed in one pass. New arrivals still replace arrays and force cache rebuild; full stream-index optimization remains. |
+| PF-04 | Partial | Batch per-market trade sorting/trimming and composite deduplication verified; cached retained-window flow and single-pass heatmap. Full stream indexing remains. |
 | PF-05 | Partial | skip inactive empty portfolio transactions and unchanged checkpoint writes; clone/serialize active state still occurs |
 | PF-06 | Implemented | Asynchronous IndexedDB checkpoint commits under document Web Lock; legacy migration, committed-write recovery, reload halt and second-tab protection passed in remote fixture. Browser storage remains local and can be evicted. |
 | PF-07 | Partial | Fixture navigation/long-task evidence collected; no long tasks observed in that capture. No prolonged production budget acceptance. |
@@ -61,11 +61,11 @@ Official references: [Hyperliquid subscriptions](https://hyperliquid.gitbook.io/
 | BE-03 | Implemented | Five-market scheduled report generation and selector; real BTC candidate training passed, gates not passed; explicit unavailable report supported. |
 | BE-04 | Partial | Local read-only combined backend research and paper state API verified; separate virtual ledgers, no unified execution state. |
 | BE-05 | Implemented | Independent local sampled-mid paper process verified on actual public feed; persisted ticks advanced after browser closure, restart paused, stop unavailable. Always-on hosting separately open under BE-01. |
-| BE-06 | Open | sustained prospective real-market validation |
+| BE-06 | Open | Sustained prospective real-market validation not established. Explicit coverage, missing windows, current pending and expired unresolved diagnostics staged for CI; no promotion. |
 | BE-07 | Open | independent security audit |
 | BE-08 | Open | authorized actual testnet execution |
 | BE-09 | Partial | Local worker heartbeat age and unavailable-state health CLI, tests pass; no hosted monitor or uptime measurements. |
-| BE-10 | Partial | SQLite online backup and checksum-verified restore to new file, local WAL fixture tests pass; candidate artifacts and host recovery drill remain. |
+| BE-10 | Implemented | Stopped-worker checksum bundle and frozen model/ledger identity restore tested with real fitted XGBoost/LightGBM fixture models and prospective continuity. Actual hosted disaster recovery remains untested (BE-01). |
 | QA-01 | Implemented | Exact deployed commit cf720fa6f343fe01994be1157508c8408957db45 and unmocked browser E2E verified; post-merge 41af1b33 check pending. |
 | QA-02 | Partial | Deployed browser requires matching REST/WS trade overlap and 5/5 history; passed. Independent TradingView reference parity pending. |
 | QA-03 | Partial | 21 fixture screenshots reviewed and archived; no maintained screenshot regression baseline. |
@@ -133,3 +133,11 @@ Scope: integrity failure handling, worker-based analytics, five-market historica
 - [Actual background worker acceptance](https://github.com/umerferrari/Trading-tool/actions/runs/46598746574/job/142474339579) passed: ticks 3 before browser closure, 5 after, paused restart, unavailable when stopped, read-only API, no exchange orders. Independent sampled-mid simulated ledger is distinct from the browser depth-based ledger; no unified execution or real fills. Service is local and paused by default. GitHub Pages is not a backend host.
 - Fresh market-matched shadow model probability shown locally, without permission to enter trades. Real-market research candidate did not pass strategy gates. No validated edge or sustained prospective results claimed.
 - Source-level register: 30 implemented, 33 partial, 5 open (68). Scope-limited BE-05 local process accepted; TR-01 and BE-04 partial. Exact post-merge deployment verification of PR 10 still required; PR 10 public acceptance targeted its preceding deployed base. Independent security review, signed authorized testnet lifecycle, persistent authorized hosting, strategy validation, and independently sourced TradingView data remain outstanding. No real-money trading or paid resource provision.
+
+## Recovery and research coverage update — December 1, 2026
+
+- [PR 11 live E2E](https://github.com/umerferrari/Trading-tool/actions/runs/46603126059): 60/60 healthy samples, 623ms median rolling p95 post-subscription event-to-receipt, no recorded long tasks or runtime errors; local backend and continuous smoke passed. Scope is bounded, not always-on service.
+- [PR 12 browser and offline regression](https://github.com/umerferrari/Trading-tool/actions/runs/46607708254) passed 204 regression tests across suites, prior-session archive reload/export and automated accessibility/overflow gate. Merged as edfe8017a53f873deedd70739e59d30b54eb171a. Archive observations remain research only.
+- [PR 13 actual model recovery fixture](https://github.com/umerferrari/Trading-tool/actions/runs/46608205938/job/142506318832) passed, including frozen candidate artifacts, ledger recovery, lock and tamper checks. All three workflows passed; merged as c6a3e6945467ddf5e4e21143bd92f6fb75218516. 205 distinct regression tests on that verified revision.
+- Source-level register: 31 implemented, 32 partial, 5 open. Prospective quality additions staged: count matured windows, missing predictions, expired unresolved and current pending separately, and generation delay. This does not demonstrate sustained coverage or profitability. New tests and exact post-merge public acceptance require CI before further claims.
+- No actual exchange orders, paid resources, external security reviewer or always-on host provisioned. Independent TradingView reference and sustained strategy validation remain required.
