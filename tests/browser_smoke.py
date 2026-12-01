@@ -228,6 +228,7 @@ def main():
             second.route('https://api.hyperliquid.xyz/info', lambda r: r.fulfill(status=503, headers={'access-control-allow-origin':'*'}, body='unavailable fixture'))
             second.goto('http://127.0.0.1:8871/')
             wait_dom(second, "document.querySelector('#paper-status').textContent.includes('locked by another tab')")
+            wait_dom(second, "document.querySelector('#journal-storage').textContent.includes('Read-only archive')")
             assert second.locator('#paper-start').is_disabled()
             second.close()
             wait_dom(page, "document.querySelector('#status').textContent.includes('LIVE MIDS / BOOK LIVE')")
