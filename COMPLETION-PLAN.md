@@ -58,3 +58,5 @@ PR 29 candidate stages CH-10 functional closure based on PR 28 visual regression
 PR 30 candidate: durable optional existing-host public trade archive and exact decimal reference reconciliation. MD-08, MD-01/QA-02 remain partial until independent coverage and authorized reference evidence exist. No persistent host provisioned.
 
 PR 30 also stages real Chromium keyboard-only task walkthrough evidence at desktop/mobile sizes. Representative-user and screen-reader acceptance remain distinct, not inferred from automated test success.
+
+Host archive verification candidate adds exact public REST/WS overlap evidence and closed database integrity. The target 55/68 does not waive independent/manual/host acceptance. TR-02 browser directional lifecycle evidence and MD-08 archive implementation will be evaluated against existing acceptance criteria following exact PR30 and follow-on checks.
