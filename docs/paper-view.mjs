@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
-import {newPaper,controlPaper,paperTick,paperSnapshot,eligibility} from './paper.mjs';
+import {newPaper,controlPaper,paperTick,paperSnapshot,eligibility,setPaperPolicy} from './paper.mjs';
 import {KEY,encodeCheckpoint} from './paper-storage.mjs';
 import {openPaperDb,recoverCheckpoint,writeRaw} from './paper-db.mjs';
 const $=id=>document.getElementById(id);let paper=newPaper(),latest=null,ready=false,failed=false,busy=false,lastSaved='',state=null,connected=false,now=Date.now(),db=null;
 const money=x=>Number.isFinite(x)?x.toFixed(2):'—';
 function table(id,rows){const body=$(id);while(body.rows.length>rows.length)body.deleteRow(-1);rows.forEach((row,i)=>{const tr=body.rows[i]||body.insertRow();row.forEach((v,j)=>{const td=tr.cells[j]||tr.insertCell();if(td.textContent!==String(v))td.textContent=String(v);});});}
-function controls(){for(const action of ['start','pause','halt','reset'])$('paper-'+action).disabled=!ready||failed||busy||(action==='start'&&paper.halted)||(action==='reset'&&Object.keys(paper.positions).length>0);$('paper-export').disabled=!ready||failed||busy;$('paper-status').textContent=busy?'SAVING · checkpoint pending':paper.status;}
+function controls(){for(const action of ['start','pause','halt','reset'])$('paper-'+action).disabled=!ready||failed||busy||(action==='start'&&paper.halted)||(action==='reset'&&Object.keys(paper.positions).length>0);$('paper-export').disabled=!ready||failed||busy;$('paper-policy').disabled=!ready||failed||busy||paper.enabled||paper.halted||Object.keys(paper.positions).length>0;$('paper-policy').value=paper.policy??'baseline';$('paper-status').textContent=busy?'SAVING · checkpoint pending':paper.status;}
 function fail(message){ready=false;failed=true;paper.enabled=false;paper.status=message;controls();}
-function display(){if(!state){controls();return;}latest=paperSnapshot(paper,state,now,connected&&ready&&!failed);controls();$('paper-summary').textContent=ready? `Cash $${money(latest.cash)} | Equity $${money(latest.equity)} | Closed P&L $${money(latest.realized)}`:'Portfolio unavailable · '+paper.status;table('paper-positions',ready?latest.positions.map(v=>[v.coin,money(v.entry),money(v.cost),money(v.mark),money(v.pnl)]):[]);table('paper-closed',ready?latest.closed.slice(-20).reverse().map(v=>[v.coin,money(v.entry),money(v.exit),money(v.pnl)]):[]);$('paper-events').textContent=ready?latest.events.slice(0,5).map(e=>new Date(e.time).toISOString().slice(11,19)+' '+e.message).join('\n'):'';}
+function display(){if(!state){controls();return;}latest=paperSnapshot(paper,state,now,connected&&ready&&!failed);controls();$('paper-summary').textContent=ready? `Cash $${money(latest.cash)} | Equity $${money(latest.equity)} | Closed P&L $${money(latest.realized)}`:'Portfolio unavailable · '+paper.status;table('paper-positions',ready?latest.positions.map(v=>[v.coin,money(v.entry),money(v.cost),money(v.mark),money(v.pnl),((v.risk??.01)*100).toFixed(2)+'% / '+((v.reward??.02)*100).toFixed(2)+'%']):[]);table('paper-closed',ready?latest.closed.slice(-20).reverse().map(v=>[v.coin,money(v.entry),money(v.exit),money(v.pnl)]):[]);$('paper-events').textContent=ready?latest.events.slice(0,5).map(e=>new Date(e.time).toISOString().slice(11,19)+' '+e.message).join('\n'):'';}
 async function transaction(fn){
  if(!ready||failed||busy)return false;
  busy=true;
@@ -18,6 +18,7 @@ async function transaction(fn){
  }catch{fail('STORAGE ERROR · simulation stopped; last committed checkpoint retained');return false;}
  finally{busy=false;display();}
 }
+$('paper-policy').onchange=()=>{const value=$('paper-policy').value;void transaction(p=>{setPaperPolicy(p,value);return p;});};
 for(const action of ['start','pause','halt'])$('paper-'+action).onclick=()=>{void transaction(p=>{controlPaper(p,action);return p;});};
 $('paper-reset').onclick=()=>{if(!ready||failed||busy||Object.keys(paper.positions).length||!confirm('Start a new $10,000 virtual portfolio? This replaces the saved paper history. Export first if needed.'))return;void transaction(()=>newPaper());};
 export function paperEligibility(s,m,t,c){return eligibility(paper,s,m,t,c,ready&&!failed&&!busy);}
