@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import {newPaper,controlPaper,paperTick,paperSnapshot,eligibility,setPaperPolicy} from './paper.mjs';
+import {draftPaper,samePaper} from './paper-draft.mjs';
 import {positionOverlay} from './position-overlay.mjs';
 import {KEY,encodeCheckpoint} from './paper-storage.mjs';
 import {openPaperDb,recoverCheckpoint,writeRaw} from './paper-db.mjs';
@@ -13,8 +14,8 @@ async function transaction(fn){
  if(!ready||failed||busy)return false;
  busy=true;
  try{
-  const next=fn(structuredClone(paper));const raw=JSON.stringify({version:1,paper:next});
-  if(raw!==lastSaved){controls();await writeRaw(db,encodeCheckpoint(next));lastSaved=raw;}
+  const next=fn(draftPaper(paper));
+  if(!samePaper(paper,next)){const raw=encodeCheckpoint(next);if(raw!==lastSaved){controls();await writeRaw(db,raw);lastSaved=raw;}}
   paper=next;return true;
  }catch{fail('STORAGE ERROR · simulation stopped; last committed checkpoint retained');return false;}
  finally{busy=false;display();}
