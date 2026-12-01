@@ -44,7 +44,9 @@ export function scanSetup(s,m,now,connected,policy='baseline'){
   risk=Math.max(.003,Math.min(.01,2*ctx.band));reward=2*risk;
  }
  const b=s.books[m.coin],best=short?b.bid:b.ask,quantity=250/best,q=quoteFill(short?b.bids:b.asks,quantity),impact=q?(short?1-q.avg/best:q.avg/best-1):null;
- if(!gate('Displayed depth / cost',q&&impact<=.002&&q.total+q.fee<=251,q?'Impact '+(impact*10000).toFixed(3)+' bp; cost 
+ if(!gate('Displayed depth / cost',q&&impact<=.002&&q.total+q.fee<=251,q?'Impact '+(impact*10000).toFixed(3)+' bp; cost USD '+(q.total+q.fee).toFixed(4):'Incomplete depth','≤20 bp impact, ≤USD 251 collateral/cost, complete displayed depth'))return reject('Insufficient depth or cost limit');
+ const cost=q.total+q.fee,levels=positionThresholds({entry:q.avg,cost,quantity,risk,reward,direction});if(!levels)return reject('Invalid threshold');
+ return {coin:m.coin,status:short?'SHORT WATCH':'LONG WATCH',reason:isAdaptivePolicy(policy)?'Adaptive paper: trend, volatility, momentum and depth pass':'Momentum, spread, imbalance and depth pass',policy,direction,risk,reward,entry:q.avg,...levels,quote:q,quantity,candle:t,checks};
 }
 export function eligibility(p,s,m,now,connected,ready=true){
  const setup=scanSetup(s,m,now,connected,p?.policy??'baseline');if(!setup.quote)return setup;
