@@ -40,3 +40,26 @@ class RoundtripTests(unittest.TestCase):
     def test_capture_wrong_market_and_clock_fail_closed(self):
         with self.assertRaises(ValueError):capture_books('BTC',1,500,fetch=lambda c:row(T,99,101,coin='ETH')['book'],clock=lambda:T)
         with self.assertRaises(ValueError):capture_books('BTC',2,500,fetch=lambda c:row(T,99,101)['book'],clock=lambda:T,pause=lambda s:None)
+
+    def test_observed_threshold_order_and_next_snapshot_fill_long_short(self):
+        for d,stop,target,trigger_bid,trigger_ask,exit_bid,exit_ask,expected in [
+            ('long',98,105,106,107,107,108,107),('short',105,95,93,94,92,93,93)]:
+            e={**event(d),'stop':stop,'target':target}
+            r=roundtrip(e,cap(row(T+100,99,101),row(T+500,trigger_bid,trigger_ask),row(T+600,exit_bid,exit_ask),row(T+700,50,51)),exit_policy='observed-thresholds')
+            self.assertEqual(r['exit_reason'],'observed target');self.assertEqual(r['trigger_snapshot_ts'],T+500)
+            self.assertEqual(r['exit']['snapshot_ts'],T+600);self.assertEqual(r['exit']['vwap'],expected)
+            self.assertGreater(r['net_pnl_usd'],0)
+    def test_stop_precedes_later_target_and_no_same_snapshot_reuse(self):
+        e={**event(),'stop':98,'target':105}
+        r=roundtrip(e,cap(row(T+100,99,101),row(T+500,97,98),row(T+600,96,97),row(T+700,110,111)),latency_ms=0,exit_policy='observed-thresholds')
+        self.assertEqual(r['exit_reason'],'observed stop');self.assertEqual(r['exit']['snapshot_ts'],T+600);self.assertLess(r['net_pnl_usd'],0)
+    def test_threshold_missing_stale_or_partial_coverage_is_unresolved(self):
+        e={**event(),'stop':98,'target':105}
+        for rows in [(row(T+100,99,101),row(T+3000,110,111)),(row(T+100,99,101),row(T+500,110,111,.01)),(row(T+100,99,101),row(T+500,110,111),row(T+3000,111,112)),(row(T+100,99,101),row(T+500,110,111,event_time=T-3000))]:
+            r=roundtrip(e,cap(*rows),exit_policy='observed-thresholds');self.assertIn('UNRESOLVED',r['status']);self.assertIsNone(r['net_pnl_usd'])
+    def test_threshold_horizon_requires_contiguous_sampled_coverage(self):
+        e={**event(),'stop':90,'target':120}
+        rows=[row(t,99,101) for t in range(T+100,END+1001,500)]
+        r=roundtrip(e,cap(*rows),exit_policy='observed-thresholds')
+        self.assertEqual(r['exit_reason'],'fixed horizon');self.assertIsNone(r['trigger_snapshot_ts']);self.assertLess(r['net_pnl_usd'],0)
+        with self.assertRaises(ValueError):roundtrip({**e,'stop':110},cap(*rows),exit_policy='observed-thresholds')

@@ -1,0 +1,45 @@
+{
+  "overview": [
+    "watchlist-panel",
+    "market-panel",
+    "chart-panel",
+    "book-panel",
+    "opportunity-panel",
+    "tape-panel"
+  ],
+  "markets": [
+    "watchlist-panel",
+    "market-panel",
+    "chart-panel",
+    "book-panel",
+    "tape-panel",
+    "rank-panel"
+  ],
+  "opportunities": [
+    "opportunity-panel",
+    "feature-panel",
+    "liquidity-panel"
+  ],
+  "analytics": [
+    "heat-panel",
+    "network-panel",
+    "filter-panel",
+    "flow-panel",
+    "liquidity-panel",
+    "analytics-panel",
+    "volatility-panel",
+    "feature-panel"
+  ],
+  "paper": [
+    "paper-panel"
+  ],
+  "research": [
+    "research-panel",
+    "inference-panel",
+    "public-panel"
+  ],
+  "health": [
+    "health-panel",
+    "trace-panel"
+  ]
+}

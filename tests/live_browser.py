@@ -68,6 +68,12 @@ def main():
         with open(download.value.path(), encoding='utf-8') as f:
             result = json.load(f)
         assert result['notional']==1000 and len(result['markets'])==5
+        wait_dom(page,"['heat','network','filter','flow'].every(k=>JSON.parse(document.querySelector('#analytics-render-profile').textContent)[k]?.draws>0)")
+        page.locator('[data-workspace=overview]').click()
+        profile=lambda:json.loads(page.locator('#analytics-render-profile').text_content())
+        before=profile();page.wait_for_timeout(3100);after=profile()
+        assert all(before[k]==after[k] for k in ('heat','network','filter','flow')), 'Hidden analytics canvas work continued'
+        print('PASS: live hidden analytics redraw counters stable across three seconds')
         page.locator('[data-workspace=research]').click()
         page.locator('#model-file').set_input_files({'name':'invalid.json','mimeType':'application/json','buffer':b'{}'})
         wait_dom(page, "document.querySelector('#model-status').textContent.includes('Invalid report')")

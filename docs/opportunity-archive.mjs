@@ -25,7 +25,7 @@ export async function openArchive(factory=globalThis.indexedDB,name='ferrari-opp
  db.onversionchange=()=>db.close();return db;
 }
 export function saveRun(db,run){
- return new Promise((resolve,reject)=>{const tx=db.transaction(['runs','meta'],'readwrite'),store=tx.objectStore('runs'),meta=tx.objectStore('meta');let result;store.put(run);const req=store.getAll();req.onsuccess=()=>{const rows=req.result.sort((a,b)=>b.updated-a.updated||a.id.localeCompare(b.id));const removed=rows.slice(20);for(const old of removed)store.delete(old.id);const count=meta.get('evictedRuns');count.onsuccess=()=>{const evicted=(count.result??0)+removed.length;meta.put(evicted,'evictedRuns');result={retained:rows.length-removed.length,evicted};};};tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('Archive aborted'));});
+ return new Promise((resolve,reject)=>{const tx=db.transaction(['runs','meta'],'readwrite',{durability:'strict'}),store=tx.objectStore('runs'),meta=tx.objectStore('meta');let result;store.put(run);const req=store.getAll();req.onsuccess=()=>{const rows=req.result.sort((a,b)=>b.updated-a.updated||a.id.localeCompare(b.id));const removed=rows.slice(20);for(const old of removed)store.delete(old.id);const count=meta.get('evictedRuns');count.onsuccess=()=>{const evicted=(count.result??0)+removed.length;meta.put(evicted,'evictedRuns');result={retained:rows.length-removed.length,evicted};};};tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('Archive aborted'));});
 }
 export function readArchiveInfo(db){return new Promise((resolve,reject)=>{const tx=db.transaction(['runs','meta'],'readonly'),r=tx.objectStore('runs').getAll(),m=tx.objectStore('meta').get('evictedRuns');tx.oncomplete=()=>resolve({runs:r.result.sort((a,b)=>b.updated-a.updated),evictedRuns:m.result??0});tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('Archive read aborted'));});}
 export async function readRuns(db){return (await readArchiveInfo(db)).runs;}
@@ -43,7 +43,7 @@ export function recoverOutcomes(run,candles,now){
 }
 export function recoverRuns(db,candles,now,currentId){
  return new Promise((resolve,reject)=>{
-  const tx=db.transaction('runs','readwrite'),store=tx.objectStore('runs'),req=store.getAll();
+  const tx=db.transaction('runs','readwrite',{durability:'strict'}),store=tx.objectStore('runs'),req=store.getAll();
   let summary={runs:0,observed:0,pending:0,unresolved:0};
   req.onsuccess=()=>{
    try{
