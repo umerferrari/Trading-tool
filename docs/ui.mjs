@@ -96,6 +96,7 @@ function renderQuotes(coin,now,online){
 function renderOpportunities(markets,now,online){
  const setups=markets.map(m=>paperEligibility(state,m,now,online));
  if(!$('opportunity-panel').hidden)table('strategy-context',markets.map(m=>{const x=researchContext(online&&m.valid?(state.candles[m.coin]||[]):[],now);return [m.coin,pct(x.trend5),pct(x.trend15),pct(x.volatility),pct(x.band),x.status];}));
+ if(!$('opportunity-panel').hidden){const selected=setups.find(x=>x.coin===$('coin').value);setText('decision-market',selected?selected.coin+' · '+selected.status+' · '+selected.reason:'No selected market');table('decision-checks',(selected?.checks||[]).map(g=>[g.name,g.pass?'PASS':'BLOCKED',typeof g.observed==='number'?num(g.observed,8):g.observed??'Unavailable',g.required]));}
  observeSetups(journal,setups,now);updateArchive(now);if(!$('opportunity-panel').hidden)table('opportunity-journal',journal.events.slice(0,20).map(x=>[new Date(x.at).toISOString().slice(11,19),x.coin,x.event,x.reason]));
  const count=setups.filter(x=>x.status==='PAPER ELIGIBLE').length;
  $('opportunity-summary').textContent=!online?'FEED OFFLINE · no current setups':count?`${count} eligible paper setup${count===1?'':'s'} · paper research only`:setups.some(x=>x.status==='BLOCKED')?'MARKET WATCH · portfolio blocked':'NO SETUP · waiting for qualifying market conditions';

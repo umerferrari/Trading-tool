@@ -104,6 +104,12 @@ def main():
             assert page.locator('a.skip-link').get_attribute('href')=='#desk-main'
             wait_dom(page, "document.querySelector('#precision-status').textContent.includes('Exchange metadata:')")
             assert page.locator('#watchlist tr').count()==5
+            page.locator('#decision-evidence summary').click()
+            assert page.locator('#decision-market').inner_text().startswith('BTC')
+            assert page.locator('#decision-checks tr').count()>0
+            assert 'Market integrity' in page.locator('#decision-checks').inner_text()
+            assert 'BLOCKED' in page.locator('#decision-checks').inner_text()
+            page.locator('#decision-evidence summary').click()
             # Previous page run with a pending observation, still inside the fixture's retained history.
             await_seed = """async () => {
               const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('ferrari-opportunity-archive',1);r.onupgradeneeded=()=>r.result.createObjectStore('runs',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
