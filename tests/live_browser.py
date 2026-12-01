@@ -52,6 +52,8 @@ def main():
         page.locator('#price-type').select_option('mark')
         wait_dom(page, "document.querySelector('#price').textContent!=='—' && document.querySelector('#q-mark').textContent!=='—'", timeout=90000)
         page.locator('#price-type').select_option('last')
+        if page.locator('#feed-diagnostics').count() and not page.locator('#feed-diagnostics').evaluate('(d)=>d.open'):
+            page.locator('#feed-diagnostics summary').click()
         page.locator('#reconcile-now').click()
         wait_dom(page, "document.querySelector('#reconcile-status').textContent.includes('OVERLAP MATCH')", timeout=30000)
         wait_dom(page, "document.querySelector('#history-status').textContent.includes('5/5 markets')", timeout=30000)

@@ -234,6 +234,21 @@ def main():
             assert 'ETH' in page.locator('#snapshot').inner_text()
             page.set_viewport_size({'width': 390, 'height': 844})
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            assert page.evaluate("[...document.querySelectorAll('[data-workspace]')].every(b=>{const r=b.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.width>0&&r.height>=44})")
+            assert not page.locator('#feed-diagnostics').evaluate('(d)=>d.open')
+            page.locator('#feed-diagnostics summary').click()
+            assert page.locator('#reconcile-now').is_visible()
+            page.locator('#feed-diagnostics summary').click()
+            assert page.locator('#reconcile-now').is_hidden()
+            page.locator('[data-workspace=paper]').click()
+            regions=page.locator('.paper-table-region')
+            assert regions.count()==2
+            for region in regions.all():
+                assert region.get_attribute('tabindex')=='0' and region.get_attribute('aria-labelledby')
+                region.focus()
+                assert region.evaluate('(r)=>document.activeElement===r')
+                assert region.evaluate('(r)=>r.getBoundingClientRect().right<=innerWidth')
+            page.locator('[data-workspace=overview]').click()
             if evidence:
                 page.screenshot(path=str(evidence/'overview-mobile.png'), full_page=True)
                 stats=page.evaluate("({viewport:{width:innerWidth,height:innerHeight},longTaskMs:window.qaLongTasks||[],domNodes:document.querySelectorAll('*').length,navigation:performance.getEntriesByType('navigation').map(x=>({domContentLoaded:x.domContentLoadedEventEnd,load:x.loadEventEnd}))})")
