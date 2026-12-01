@@ -96,6 +96,10 @@ def main():
             wait_dom(page, "document.querySelector('#q-mark').textContent==='100.25' && document.querySelector('#q-last').textContent==='100'")
             assert page.locator('#price').inner_text()=='100'
             assert 'exchange event time' in page.locator('#price-age').inner_text()
+            wait_dom(page, "document.querySelector('#render-timing').textContent.includes('quote DOM update')")
+            page.locator('#price-type').select_option('mid')
+            assert 'receipt time' in page.locator('#price-age').inner_text()
+            page.locator('#price-type').select_option('last')
             assert 'No paper levels' in page.locator('#chart-levels').inner_text()
             assert page.locator('a.skip-link').get_attribute('href')=='#desk-main'
             wait_dom(page, "document.querySelector('#precision-status').textContent.includes('Exchange metadata:')")
