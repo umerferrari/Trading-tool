@@ -31,6 +31,8 @@ def main():
         assert page.locator('#watchlist-panel').is_visible()
         page.locator('#overview-settings summary').click()
         page.locator('#price-type').select_option('mid')
+        if page.locator('#feed-diagnostics').count() and not page.locator('#feed-diagnostics').evaluate('(d)=>d.open'):
+            page.locator('#feed-diagnostics summary').click()
         start=time.monotonic()
         for i in range(60):
             page.wait_for_timeout(1000)

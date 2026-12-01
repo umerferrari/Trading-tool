@@ -35,3 +35,14 @@ main{align-items:start}.chart-attribution{display:block;margin:10px 0 6px}a{colo
 /* Consolidated workspace accessibility and state presentation. */
 .skip-link{position:absolute;top:0;left:12px;z-index:100;transform:translateY(-150%);padding:12px 16px;background:#f5cc65;color:#17100e;border-radius:6px;font-weight:700}.skip-link:focus{transform:translateY(0)}#chart-levels{line-height:1.6;overflow-wrap:anywhere;margin:8px 0}#price-age{display:block;line-height:1.5;overflow-wrap:anywhere}#desk-main:focus{outline:2px solid var(--amber)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* Compact, discoverable workspaces and explicit keyboard-scroll regions. */
+.feed-diagnostics summary{cursor:pointer;color:var(--amber);padding:4px 0;line-height:1.5;overflow-wrap:anywhere}
+.feed-diagnostics[open] summary{margin-bottom:8px}
+.paper-table-region{max-width:100%;min-width:0;border:1px solid var(--line);border-radius:6px;margin:4px 0 12px;scrollbar-width:auto}
+@media(max-width:580px){
+ .desk-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;overflow:visible}
+ .desk-nav button{min-width:0;min-height:44px;padding:6px 3px;white-space:normal;overflow-wrap:anywhere;line-height:1.3;border:1px solid var(--line)}
+ .desk-nav button:last-child{grid-column:1/-1}
+ .paper-table-region th,.paper-table-region td{padding:8px 6px}
+}
