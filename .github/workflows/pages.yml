@@ -45,6 +45,11 @@ jobs:
           QA_AXE_PATH: qa-tools/axe.min.js
           REQUIRE_PRO_CHART: '1'
         run: python tests/browser_smoke.py
+      - name: Compare pinned offline visual baseline
+        run: |
+          baseline=$(python -c 'import json; print(json.load(open("tests/visual-baseline.json"))["reference_commit"])')
+          git cat-file -e "$baseline^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$baseline"
+          python tests/visual_regression.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

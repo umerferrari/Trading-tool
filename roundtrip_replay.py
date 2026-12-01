@@ -81,11 +81,11 @@ def roundtrip(event,capture,notional=250.,latency_ms=100,max_delay_ms=1000,fee_b
         result['limitations']='Sampled observed threshold order only, not intrainterval order; no funding, liquidation, own impact, queue or actual fills.'
         result['frozen_stop']=stop;result['frozen_target']=target
         previous=entry['snapshot_ts']
-        if ages[previous]>max_gap_ms:return {**result,'status':'UNRESOLVED ENTRY / stale source snapshot'}
+        if ages[previous]>min(max_gap_ms,max_source_age_ms):return {**result,'status':'UNRESOLVED ENTRY / stale source snapshot'}
         observed=False
         for book in books:
             if book.ts<=previous:continue
-            if book.ts-previous>max_gap_ms or ages[book.ts]>max_gap_ms:
+            if book.ts-previous>max_gap_ms or ages[book.ts]>min(max_gap_ms,max_source_age_ms):
                 return {**result,'status':'UNRESOLVED THRESHOLD ORDER / missing or stale depth coverage','coverage_break_at_ms':book.ts}
             if book.ts>=end:
                 observed=True;break
@@ -99,7 +99,7 @@ def roundtrip(event,capture,notional=250.,latency_ms=100,max_delay_ms=1000,fee_b
     result['exit_decision_ms']=decision;result['exit_reason']=reason;result['trigger_snapshot_ts']=trigger
     exit=replay_order(eligible,decision,exit_side,quantity,latency_ms,max_delay_ms,fee_bps)
     result['exit']=exit
-    if exit_policy=='observed-thresholds' and exit['status']=='filled' and (ages[exit['snapshot_ts']]>max_gap_ms or exit['snapshot_ts']-previous>max_gap_ms):
+    if exit_policy=='observed-thresholds' and exit['status']=='filled' and (ages[exit['snapshot_ts']]>min(max_gap_ms,max_source_age_ms) or exit['snapshot_ts']-previous>max_gap_ms):
         return {**result,'status':'UNRESOLVED EXIT / stale or missing post-trigger coverage'}
     if exit['status']!='filled':return {**result,'status':'UNRESOLVED EXIT / missing or partial depth'}
     if ages[exit['snapshot_ts']]>max_source_age_ms:return {**result,'status':'UNRESOLVED EXIT / stale source snapshot'}
