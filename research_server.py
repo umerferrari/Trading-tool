@@ -11,6 +11,7 @@ import time
 from urllib.parse import urlsplit, unquote
 import mimetypes
 from model_explanation import validate_explanation
+from market_history import INTERVALS
 
 def status_payload(path, now=None):
     now=int(time.time()*1000) if now is None else now
@@ -26,9 +27,12 @@ def status_payload(path, now=None):
         # Project fixed public scalar fields only, including nested values.
         numeric=lambda v: v if type(v) in (int,float) and math.isfinite(v) else None
         count=lambda v: v if type(v) is int and v>=0 else None
-        raw_i=x.get('inference')
-        i={k:numeric(raw_i.get(k)) for k in ('closed_at_ms','target_close_ms','generated_at_ms','probability_up')} if isinstance(raw_i,dict) else None
-        if i is not None:i['explanation']=validate_explanation(raw_i.get('explanation'))
+        raw_i=x.get('inference');i=None
+        if isinstance(raw_i,dict):
+            c,t,g,p=(raw_i.get(k) for k in ('closed_at_ms','target_close_ms','generated_at_ms','probability_up'))
+            step=INTERVALS[x['interval']]
+            if all(type(v) is int for v in (c,t,g)) and c>0 and c%step==0 and t==c+step and c<=g<=x['checked_at_ms']<=now<t and type(p) in (int,float) and math.isfinite(p) and 0<=p<=1:
+                i={'closed_at_ms':c,'target_close_ms':t,'generated_at_ms':g,'probability_up':p,'explanation':validate_explanation(raw_i.get('explanation'))}
         raw_v=x.get('validation')
         raw_v=raw_v if isinstance(raw_v,dict) else {}
         raw_d=raw_v.get('directional')
@@ -40,7 +44,7 @@ def status_payload(path, now=None):
             v['quality']={k:count(q.get(k)) for k in ('expected_matured','expired_unresolved','current_pending','missing_prediction_windows','generation_lag_p95_ms')}
             v['quality']['resolved_coverage']=coverage if coverage is not None and 0<=coverage<=1 else None
         return {**{k:x[k] for k in ('schema','status','checked_at_ms','market','interval','model_id')},'inference':i,'validation':v}
-    except (OSError,ValueError,TypeError,AttributeError):return unavailable
+    except (OSError,ValueError,TypeError,AttributeError,OverflowError):return unavailable
 
 def paper_payload(path, now=None):
     now=int(time.time()*1000) if now is None else now

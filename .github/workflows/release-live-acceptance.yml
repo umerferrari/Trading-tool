@@ -64,6 +64,15 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - run: bash scripts/vendor-chart.sh
       - run: python tests/continuous_live_acceptance.py
+        env:
+          QA_WORKER_EVIDENCE_DIR: qa-worker-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bounded-worker-review-${{ github.run_attempt }}
+          path: qa-worker-evidence
+          if-no-files-found: warn
+          retention-days: 14
 
   background-paper-live-smoke:
     runs-on: ubuntu-24.04

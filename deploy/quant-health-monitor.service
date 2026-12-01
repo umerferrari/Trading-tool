@@ -1,0 +1,10 @@
+[Unit]
+Description=Ferrari Quant read-only local health evidence sampler
+After=quant-research-dashboard.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/Trading-tool
+ExecStart=%h/Trading-tool/.venv/bin/python host_monitor.py sample --market BTC --interval 5m
+NoNewPrivileges=true
+UMask=0077
