@@ -6,11 +6,11 @@ Official references: [Hyperliquid subscriptions](https://hyperliquid.gitbook.io/
 
 | ID | Status | Evidence / remaining gate |
 |---|---|---|
-| MD-01 | Partial | REST/WS matched trade identities; conflicts now latch an integrity fault and block paper entries. Independent timestamp-aligned TradingView comparison remains. |
+| MD-01 | Partial | Real REST/WS overlap passed; single-candle CLI and bounded operator-reference CSV comparison staged. Independent TradingView dataset still required. |
 | MD-02 | Partial | requestAnimationFrame coalesces quote updates; end-to-end latency not measured |
 | MD-03 | Partial | Same-block conflicting prices display a range and no single last price; conflicting identity latches a fault. Authoritative within-block ordering remains unknown. |
 | MD-04 | Implemented | composite trade dedupe key; fixture regression |
-| MD-05 | Partial | 120 closed candles per market REST initialization; real network/CORS acceptance pending |
+| MD-05 | Implemented | 120 closed candles per market REST initialization; deployed E2E confirmed 5/5 history sources. No guarantee of complete future windows. |
 | MD-06 | Implemented | preserve candle history on reconnect and merge backfill, clear live quotes |
 | MD-07 | Implemented | entire malformed book rejected; fixture regression |
 | MD-08 | Partial | bounded retained tape increased to 2,000; still not a complete flow archive |
@@ -18,28 +18,28 @@ Official references: [Hyperliquid subscriptions](https://hyperliquid.gitbook.io/
 | MD-10 | Open | metadata-driven quote precision |
 | UX-01 | Implemented | seven distinct workspaces with hidden inactive sections |
 | UX-02 | Implemented | workspace switches replace anchor scroll |
-| UX-03 | Partial | overview hierarchy and cards revised; visual QA pending |
+| UX-03 | Partial | Overview hierarchy revised; 21 fixture screenshot combinations reviewed. Dense tables and mobile scrolling remain. |
 | UX-04 | Partial | partitioned diagnostics; usability research pending |
-| UX-05 | Partial | larger base text, labels and control targets; accessibility review pending |
+| UX-05 | Partial | Larger text and controls; automated axe gate passed. Manual accessibility review remains. |
 | UX-06 | Partial | history and reconciliation loading states; comprehensive skeleton/error design pending |
-| UX-07 | Partial | responsive workspace layout; wide tables still scroll |
+| UX-07 | Partial | Zero document overflow across 21 viewport/workspace combinations; individual tables still scroll. |
 | UX-08 | Partial | separated research from overview; copy review pending |
-| UX-09 | Implemented | sortable five-market watchlist with market selection; local source and fixture test coverage; browser verification pending |
+| UX-09 | Implemented | Sortable five-market watchlist; remote fixture selection/sorting and deployed five-market controls passed. |
 | UX-10 | Open | configurable layouts |
 | UX-11 | Partial | refined common CSS; full design system missing |
 | UX-12 | Partial | Scheduled research now uses structured cards; all research workspaces still require visual acceptance. |
-| CH-01 | Open | mature chart package installation blocked by npm DNS; custom canvas retained |
+| CH-01 | Implemented | Pinned self-hosted TradingView Lightweight Charts v5.0.9 with license/attribution and canvas fallback; real deployed browser checks passed. |
 | CH-02 | Implemented | price and UTC time axes |
-| CH-03 | Implemented | gap-aware crosshair and OHLC/volume detail, source plus fixture controls; browser verification pending |
-| CH-04 | Implemented | keyboard/button pan, zoom and reset within retained history; browser verification pending |
+| CH-03 | Implemented | Canvas crosshair and OHLC/volume detail; remote browser chart controls and professional chart acceptance passed. Manual interaction checks remain. |
+| CH-04 | Implemented | Pan/zoom/reset controls; fixture and live browser controls passed. |
 | CH-05 | Implemented | 1m, 5m and 15m complete UTC-aligned aggregation, gap and partial-bucket tests; bounded to retained history |
 | CH-06 | Implemented | volume bars |
 | CH-07 | Implemented | time-proportional x coordinates preserve gaps |
-| CH-08 | Partial | paper-setup entry/stop/target overlays when within chart price range; browser QA pending |
-| CH-09 | Implemented | DPR-aware chart canvas and ResizeObserver; other canvases remain unchanged; browser verification pending |
+| CH-08 | Partial | Paper levels displayed; exhaustive level placement and manual chart review pending. |
+| CH-09 | Implemented | DPR-aware canvas; remote browser chart rendering passed; other canvases remain outside scope. |
 | CH-10 | Partial | candle redraw only when data changes; other visible charts remain periodic |
 | TR-01 | Open | scanner heuristic, not ML |
-| TR-02 | Open | short strategy not implemented |
+| TR-02 | Partial | Separate prospective long/short evaluation and directional research gates implemented; browser paper execution remains long-only, no validated short edge. |
 | TR-03 | Implemented | eligibility includes paused/halt, global feed, positions, candle, cash and loss gates |
 | TR-04 | Partial | Async IndexedDB archive stores up to 20 page runs and 250 transitions per run; browser persistence/restore acceptance and cross-run active setup recovery remain. |
 | TR-05 | Partial | Observed five-complete-minute forward close relative to detection quote, gaps unresolved; local tests passed. Not a fill, cost-adjusted outcome, stop/target result or verified edge. Browser acceptance pending. |
@@ -54,11 +54,11 @@ Official references: [Hyperliquid subscriptions](https://hyperliquid.gitbook.io/
 | PF-04 | Open | incremental rolling trade aggregation |
 | PF-05 | Partial | skip inactive empty portfolio transactions and unchanged checkpoint writes; clone/serialize active state still occurs |
 | PF-06 | Open | async persistence migration |
-| PF-07 | Partial | Browser fixture captures navigation and long-task timings; no observed benchmark or acceptance budget yet. |
+| PF-07 | Partial | Fixture navigation/long-task evidence collected; no long tasks observed in that capture. No prolonged production budget acceptance. |
 | PF-08 | Implemented | Web Worker analytics with bounded coalescing, stale-result invalidation, timeout and fallback; four focused local tests. |
 | BE-01 | Open | always-on host not provisioned |
-| BE-02 | Open | continuous backend-to-browser inference integration |
-| BE-03 | Implemented | Scheduled report generation and UI selector cover BTC, ETH, SOL, HYPE and AVAX; remote generation and browser acceptance pending. |
+| BE-02 | Partial | Live BTC 1m worker prediction, frozen restart, resolved outcome and loopback browser bridge passed in run 46504038511. Public Pages does not host the worker. |
+| BE-03 | Implemented | Five-market scheduled report generation and selector; real BTC candidate training passed, gates not passed; explicit unavailable report supported. |
 | BE-04 | Open | unified backend and frontend state |
 | BE-05 | Open | browser still must run for paper simulation |
 | BE-06 | Open | sustained prospective real-market validation |
@@ -66,14 +66,14 @@ Official references: [Hyperliquid subscriptions](https://hyperliquid.gitbook.io/
 | BE-08 | Open | authorized actual testnet execution |
 | BE-09 | Partial | Local worker heartbeat age and unavailable-state health CLI, tests pass; no hosted monitor or uptime measurements. |
 | BE-10 | Partial | SQLite online backup and checksum-verified restore to new file, local WAL fixture tests pass; candidate artifacts and host recovery drill remain. |
-| QA-01 | Open | actual public release not verified |
-| QA-02 | Partial | live browser test now requires matched exchange trades and history; actual run pending |
-| QA-03 | Partial | Predeploy fixture collects desktop/mobile screenshots as CI artifacts; no screenshot baseline comparison or completed visual audit yet. |
-| QA-04 | Open | accessibility audit |
+| QA-01 | Implemented | Exact deployed commit cf720fa6f343fe01994be1157508c8408957db45 and unmocked browser E2E verified; post-merge 41af1b33 check pending. |
+| QA-02 | Partial | Deployed browser requires matching REST/WS trade overlap and 5/5 history; passed. Independent TradingView reference parity pending. |
+| QA-03 | Partial | 21 fixture screenshots reviewed and archived; no maintained screenshot regression baseline. |
+| QA-04 | Partial | 21 automated axe scans reported zero violations and no page overflow; 24 incomplete checks require manual review. |
 | QA-05 | Open | prolonged live soak |
-| QA-06 | Implemented | fixture browser test gate before Pages publication; run result pending |
-| QA-07 | Implemented | release.json commit stamp and expected commit verification in external smoke; run result pending |
-| QA-08 | Partial | Predeploy fixture captures navigation, DOM-node count and long tasks; runtime profiling remains unverified. |
+| QA-06 | Implemented | Predeployment fixture and axe gate passed; prior release actually deployed and tested. |
+| QA-07 | Implemented | Release stamp and exact expected commit verified on live run 46499781091; newer revision requires its own acceptance. |
+| QA-08 | Partial | Browser fixture screenshot and performance evidence collected; sustained device/live profiling still required. |
 
 ## Verification
 
@@ -101,3 +101,11 @@ Scope: integrity failure handling, worker-based analytics, five-market historica
 - Async IndexedDB archive preserves retained runs independently of paper storage; export includes current and previous retained runs. Browser storage eviction, write errors, bounded retention, and loss of unresolved observations across reload remain limitations. The observation calculation is descriptive, not a realized or simulated trading return.
 - Operations commands: `python operations.py health data/continuous/status.json`, `python operations.py backup data/continuous/ledger.sqlite3 backups/ledger.sqlite3`, `python operations.py restore backups/ledger.sqlite3 recovered/ledger.sqlite3 --sha256 <backup checksum>`. Create destination directories first. Restore to a new path, never overwrite a running database. Candidate model files and configuration need separate protected backups and verification.
 - Live REST/website requests failed with temporary DNS resolution errors; Playwright browser acceptance blocked by missing Chromium headless executable. Remote deployment, actual price reconciliation, independent audit, always-on backend and real testnet acceptance are not verified.
+
+## December 1, 2026 — remote acceptance update
+
+- Prior deployed revision `cf720fa6f343fe01994be1157508c8408957db45`: [actual live E2E PASS](https://github.com/umerferrari/Trading-tool/actions/runs/46499781091/job/142134306062), exact stamp, real public mids/books/candles/trade tape, REST/WS overlap, chart controls, paper controls, exports and reconnect. Scope is tested controls, not every possible behavior.
+- [All four workflows for CSP correction](https://github.com/umerferrari/Trading-tool/actions/runs/46504038511) passed. [Continuous live test](https://github.com/umerferrari/Trading-tool/actions/runs/46504038511/job/142149385501): one genuinely prospective BTC 1m outcome resolved; frozen model restart, timestamps, host protection and browser status bridge verified. No automatic promotion. 169 regression tests passed on the preceding accepted codebase. Correction merged as `41af1b33e8d88bfc819d814b5ca5bbb3923e0a44`; exact post-merge live verification is pending at this document revision.
+- Professional chart package and full fixture browser/axe gate verified in [run 46499412592](https://github.com/umerferrari/Trading-tool/actions/runs/46499412592). 21 workspace/viewport screenshots, zero automated violations in the collected report, zero document-level overflow, 24 incomplete manual checks. Dense tables and vertical scrolling remain; no full WCAG conformance claim.
+- Reference CSV utility: use an authorized TradingView export with exact symbol HYPERLIQUID:BTCUSDC.P, matching interval, time/close columns and explicit timezone or Unix timestamps. Bounded comparison windows, no interpolation, strict missing/duplicate rejection. Example: `python price_reference_csv.py --symbol HYPERLIQUID:BTCUSDC.P --interval 1m --csv reference.csv --output reconciliation.json`. Reference provenance cannot be verified by the CSV parser alone. New unit cases and post-merge acceptance are staged for CI, not declared passed here.
+- Critical gates remain: independent TradingView comparison, sustained validated long/short edge (candidate research gates failed), 24/7 persistent host, manual accessibility checks, independent security audit and authorized testnet signed order lifecycle. No mainnet orders or paid services authorized or provisioned.
