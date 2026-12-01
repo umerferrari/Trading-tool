@@ -13,38 +13,46 @@ export function quoteFill(levels,quantity){
 }
 // Single source of truth for scanner and paper entries. Rules are illustrative, not ML predictions.
 export function scanSetup(s,m,now,connected,policy='baseline'){
- const reject=reason=>({coin:m.coin,status:'WAIT',reason,entry:null,stop:null,target:null,quote:null,quantity:null,candle:null});
- if(s.tradeFaults?.[m.coin])return reject('Market trade integrity fault; reconnect and reconcile');
- if(!connected||!m.valid||!Number.isFinite(m.spread))return reject('Fresh mid and book required');
+ const checks=[];
+ const gate=(name,pass,observed,required)=>{checks.push({name,pass:!!pass,observed,required});return pass;};
+ const reject=reason=>({coin:m.coin,status:'WAIT',reason,entry:null,stop:null,target:null,quote:null,quantity:null,candle:null,checks});
+ if(!gate('Market integrity',!s.tradeFaults?.[m.coin],s.tradeFaults?.[m.coin]||'No latched fault','No latched fault'))return reject('Market trade integrity fault; reconnect and reconcile');
+ if(!gate('Fresh mid and book',connected&&m.valid&&Number.isFinite(m.spread),connected&&m.valid?'Connected / valid':'Unavailable','Connected / valid / finite spread'))return reject('Fresh mid and book required');
  const closed=(s.candles[m.coin]||[]).filter(c=>c.t+60000<=now),t=closed.at(-1)?.t;
- if(!Number.isFinite(t)||t<now-180000||!Number.isFinite(m.mom))return reject('Need six contiguous closed candles');
- if(m.mom<=.002)return reject('5m momentum not above +0.20%');
- if(m.spread>20)return reject('Spread above 20 bp');
- if(!(m.imbalance>0))return reject('Bid notional imbalance not positive');
+ if(!gate('Closed history',Number.isFinite(t)&&t>=now-180000&&Number.isFinite(m.mom),Number.isFinite(t)?Math.round((now-t)/1000)+'s since bucket open':'Unavailable','Six contiguous closed candles; latest open age ≤180s'))return reject('Need six contiguous closed candles');
+ if(!gate('5m momentum',m.mom>.002,m.mom,'> 0.002 fraction'))return reject('5m momentum not above +0.20%');
+ if(!gate('Spread',m.spread<=20,m.spread,'≤ 20 bp'))return reject('Spread above 20 bp');
+ if(!gate('Bid notional imbalance',m.imbalance>0,m.imbalance,'> 0 fraction'))return reject('Bid notional imbalance not positive');
  let risk=.01,reward=.02;
- if(!POLICIES.includes(policy))return reject('Unknown research policy');
+ if(!gate('Research policy',POLICIES.includes(policy),policy,'baseline or adaptive'))return reject('Unknown research policy');
  if(policy==='adaptive'){
   const ctx=researchContext(s.candles[m.coin]||[],now);
-  if(ctx.status!=='ALIGNED UP'||!Number.isFinite(ctx.band)||ctx.band<=0)return reject('Adaptive paper: complete aligned 5m/15m context and nonzero volatility required');
+  if(!gate('Adaptive context',ctx.status==='ALIGNED UP'&&Number.isFinite(ctx.band)&&ctx.band>0,ctx.status+' / band '+(ctx.band??'unavailable'),'Aligned up; positive finite volatility band'))return reject('Adaptive paper: complete aligned 5m/15m context and nonzero volatility required');
   risk=Math.max(.003,Math.min(.01,2*ctx.band));reward=2*risk;
  }
  const b=s.books[m.coin],quantity=250/b.ask,q=quoteFill(b.asks,quantity);
- if(!q||q.avg/b.ask-1>.002||q.total+q.fee>251)return reject('Insufficient depth or cost limit');
+ if(!gate('Displayed depth / cost',q&&q.avg/b.ask-1<=.002&&q.total+q.fee<=251,q?'Impact '+((q.avg/b.ask-1)*10000).toFixed(3)+' bp; cost $'+(q.total+q.fee).toFixed(4):'Incomplete depth','≤20 bp impact, ≤$251 cost, complete displayed depth'))return reject('Insufficient depth or cost limit');
  const cost=q.total+q.fee;
- return {coin:m.coin,status:'LONG WATCH',reason:policy==='adaptive'?'Adaptive paper: trend, volatility, momentum and depth pass':'Momentum, spread, imbalance and depth pass',policy,risk,reward,entry:q.avg,stop:cost*(1-risk)/(quantity*(1-FEE)),target:cost*(1+reward)/(quantity*(1-FEE)),quote:q,quantity,candle:t};
+ return {coin:m.coin,status:'LONG WATCH',reason:policy==='adaptive'?'Adaptive paper: trend, volatility, momentum and depth pass':'Momentum, spread, imbalance and depth pass',policy,risk,reward,entry:q.avg,stop:cost*(1-risk)/(quantity*(1-FEE)),target:cost*(1+reward)/(quantity*(1-FEE)),quote:q,quantity,candle:t,checks};
 }
 export function eligibility(p,s,m,now,connected,ready=true){
  const setup=scanSetup(s,m,now,connected,p?.policy??'baseline');if(!setup.quote)return setup;
+ const gate=(name,pass,observed,required)=>{setup.checks.push({name,pass:!!pass,observed,required});return pass;};
  const block=reason=>({...setup,status:'BLOCKED',reason});
- if(!ready||!p)return block('Paper portfolio unavailable');
- if(p.halted)return block('Emergency or risk halt');
- if(!p.enabled)return block('Paper desk paused');
- if(!COINS.every(c=>metrics(s,c,now).valid))return block('Global market feed incomplete');
- if(p.positions[m.coin])return block('Position already open');
- if(Object.keys(p.positions).length>=3)return block('Portfolio position cap');
- if(setup.candle<=(p.last[m.coin]??-1))return block('Candle already evaluated');
- if(setup.quote.total+setup.quote.fee>p.cash)return block('Insufficient virtual cash');
- const equity=paperSnapshot(p,s,now,connected).equity;if(equity===null)return block('Portfolio valuation unavailable');if(equity<=INITIAL*.98||equity<=p.peak*.98||p.closed.length>=9990)return block('Portfolio loss or ledger limit');
+ if(!gate('Portfolio available',ready&&p,ready&&p?'Ready':'Unavailable','Ready'))return block('Paper portfolio unavailable');
+ if(!gate('Risk halt',!p.halted,p.halted?'Halted':'Clear','Clear'))return block('Emergency or risk halt');
+ if(!gate('Paper entry permission',p.enabled,p.enabled?'Enabled':'Paused','Enabled'))return block('Paper desk paused');
+ const healthy=COINS.filter(c=>metrics(s,c,now).valid).length;
+ if(!gate('Global feed',healthy===COINS.length,healthy+' / '+COINS.length,'All markets valid'))return block('Global market feed incomplete');
+ if(!gate('Existing market position',!p.positions[m.coin],p.positions[m.coin]?'Open':'None','None'))return block('Position already open');
+ const count=Object.keys(p.positions).length;
+ if(!gate('Position cap',count<3,count,'< 3 positions'))return block('Portfolio position cap');
+ if(!gate('Candle eligibility',setup.candle>(p.last[m.coin]??-1),setup.candle>(p.last[m.coin]??-1)?'New':'Already evaluated','New closed candle'))return block('Candle already evaluated');
+ if(!gate('Virtual cash',setup.quote.total+setup.quote.fee<=p.cash,p.cash,'≥ estimated cost '+(setup.quote.total+setup.quote.fee).toFixed(4)))return block('Insufficient virtual cash');
+ const equity=paperSnapshot(p,s,now,connected).equity;
+ if(!gate('Portfolio valuation',equity!==null,equity,'Fresh liquidation value'))return block('Portfolio valuation unavailable');
+ const floor=Math.max(INITIAL*.98,p.peak*.98);
+ if(!gate('Loss / ledger limit',equity>floor&&p.closed.length<9990,'Equity '+equity.toFixed(4)+'; '+p.closed.length+' exits','Equity > '+floor.toFixed(4)+'; < 9990 exits'))return block('Portfolio loss or ledger limit');
  return {...setup,status:'PAPER ELIGIBLE',reason:'Market and portfolio checks pass; subject to next paper tick'};
 }
 export function paperSnapshot(p,s,now,connected){
