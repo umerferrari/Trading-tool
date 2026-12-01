@@ -1,7 +1,9 @@
 name: release-live-acceptance
 on:
   pull_request:
-  push:
+  workflow_run:
+    workflows: [public-market-pages]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
     inputs:
@@ -12,16 +14,58 @@ on:
 permissions:
   contents: read
 jobs:
-  live-acceptance:
+  release-context:
     runs-on: ubuntu-24.04
-    timeout-minutes: 16
+    timeout-minutes: 2
+    outputs:
+      production_sha: ${{ steps.bind.outputs.production_sha }}
+      candidate_sha: ${{ steps.bind.outputs.candidate_sha }}
+    steps:
+      - id: bind
+        name: Bind immutable revisions and require successful Pages workflow
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PAGES_SHA: ${{ github.event.workflow_run.head_sha }}
+          PAGES_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          PAGES_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          PAGES_REPOSITORY: ${{ github.event.workflow_run.head_repository.full_name }}
+          MANUAL_SHA: ${{ inputs.expected_commit }}
+        run: |
+          python - <<'PY'
+          import os,re
+          e=os.environ
+          if e['EVENT']=='pull_request':
+              production=e['PR_BASE'];candidate=e['PR_HEAD']
+          elif e['EVENT']=='workflow_run':
+              if e['PAGES_BRANCH']!='main' or e['PAGES_REPOSITORY']!=e['GITHUB_REPOSITORY'] or e['PAGES_CONCLUSION']!='success':
+                  raise SystemExit('Blocked: trusted main Pages workflow did not complete successfully')
+              production=candidate=e['PAGES_SHA']
+          elif e['EVENT']=='workflow_dispatch':
+              production=candidate=e['MANUAL_SHA']
+          else: raise SystemExit('Unsupported release event')
+          if not all(re.fullmatch(r'[0-9a-f]{40}',x) for x in (production,candidate)):
+              raise SystemExit('Exact immutable commit SHA required')
+          with open(e['GITHUB_OUTPUT'],'a') as f:
+              f.write(f'production_sha={production}\ncandidate_sha={candidate}\n')
+          print(f'Bound production {production}; candidate {candidate}')
+          PY
+  live-acceptance:
+    needs: release-context
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
     steps:
       # PR jobs check the actual current production base, never candidate tests against an older deployed page.
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && github.base_ref || github.event_name == 'workflow_dispatch' && inputs.expected_commit || github.sha }}
+          ref: ${{ needs.release-context.outputs.production_sha }}
       - name: Bind acceptance to checked-out production revision
-        run: echo "EXPECTED_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+        env:
+          BOUND_SHA: ${{ needs.release-context.outputs.production_sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$BOUND_SHA"
+          echo "EXPECTED_COMMIT=$BOUND_SHA" >> "$GITHUB_ENV"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -34,7 +78,16 @@ jobs:
           done
           exit 1
       - run: python -m pip install playwright==1.57.0
-      - run: python -m playwright install --with-deps chromium
+      # PR live acceptance checks the previously deployed base, which may predate the shared installer.
+      - name: Install pinned browser and system dependencies with bounded retry
+        run: |
+          set -euo pipefail
+          export PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT=60000
+          for attempt in 1 2; do
+            if timeout --kill-after=15s 240s python -m playwright install --with-deps chromium; then exit 0; fi
+            if [ "$attempt" = 1 ]; then sleep 12; fi
+          done
+          exit 1
       - name: Unmocked live browser E2E
         run: python tests/live_browser.py
       - name: Bounded real-feed soak and persisted layout acceptance
@@ -48,12 +101,21 @@ jobs:
           retention-days: 14
       - name: Read-only testnet connectivity
         run: python testnet_probe.py
+      - name: Recheck exact deployed revision after acceptance
+        run: python verify_live.py --website --expected-commit "$EXPECTED_COMMIT"
 
   continuous-live-smoke:
+    needs: release-context
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 16
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release-context.outputs.candidate_sha }}
+      - name: Verify checked-out candidate revision
+        env:
+          BOUND_SHA: ${{ needs.release-context.outputs.candidate_sha }}
+        run: test "$(git rev-parse HEAD)" = "$BOUND_SHA"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -61,7 +123,7 @@ jobs:
         with:
           node-version: '22'
       - run: python -m pip install -r requirements-research.txt playwright==1.57.0
-      - run: python -m playwright install --with-deps chromium
+      - run: bash scripts/install-browser.sh
       - run: bash scripts/vendor-chart.sh
       - run: python tests/continuous_live_acceptance.py
         env:
@@ -75,10 +137,17 @@ jobs:
           retention-days: 14
 
   background-paper-live-smoke:
+    needs: release-context
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 14
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release-context.outputs.candidate_sha }}
+      - name: Verify checked-out candidate revision
+        env:
+          BOUND_SHA: ${{ needs.release-context.outputs.candidate_sha }}
+        run: test "$(git rev-parse HEAD)" = "$BOUND_SHA"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -86,6 +155,6 @@ jobs:
         with:
           node-version: '22'
       - run: python -m pip install playwright==1.57.0
-      - run: python -m playwright install --with-deps chromium
+      - run: bash scripts/install-browser.sh
       - run: bash scripts/vendor-chart.sh
       - run: python tests/background_live_acceptance.py

@@ -15,6 +15,7 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-24.04
+    timeout-minutes: 25
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -34,7 +35,7 @@ jobs:
       - name: Install browser test dependencies
         run: |
           python -m pip install playwright==1.57.0
-          python -m playwright install --with-deps chromium
+          bash scripts/install-browser.sh
       - name: Build self-hosted professional chart bundle
         run: |
           bash scripts/vendor-chart.sh
@@ -98,7 +99,7 @@ jobs:
   live-browser:
     needs: deploy
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 16
     permissions:
       contents: read
     steps:
@@ -107,5 +108,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install playwright==1.57.0
-      - run: python -m playwright install --with-deps chromium
+      - run: bash scripts/install-browser.sh
       - run: python tests/live_browser.py
+        env:
+          EXPECTED_COMMIT: ${{ github.sha }}
