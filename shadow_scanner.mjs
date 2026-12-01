@@ -7,6 +7,7 @@ import {COINS,createMarket,ingest,metrics,subscriptions} from './docs/market.mjs
 import {mergeHistory} from './docs/feed-integrity.mjs';
 import {newPaper,setPaperPolicy,controlPaper,scanSetup,paperTick,paperSnapshot} from './docs/paper.mjs';
 import {encodeCheckpoint} from './docs/paper-storage.mjs';
+import {ShadowJournal} from './shadow_journal.mjs';
 const POLICIES=['baseline-both','adaptive-both'];
 const MAX_TICKS=720,MAX_DETECTIONS=500;
 export function createObserver({started,policies=POLICIES}){
@@ -42,33 +43,36 @@ async function publicInfo(payload){
  if(!res.ok)throw Error('Public REST unavailable '+res.status);const reader=res.body.getReader(),chunks=[];let size=0;try{while(true){const x=await reader.read();if(x.done)break;size+=x.value.length;if(size>2000000){await reader.cancel();throw Error('Oversized public response');}chunks.push(Buffer.from(x.value));}}finally{reader.releaseLock();}
  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
-export async function liveShadow(seconds=180){
+export async function liveShadow(seconds=180,journal=null){
  if(!Number.isSafeInteger(seconds)||seconds<30||seconds>600)throw Error('Duration must be 30..600 seconds');
- const state=createMarket(),history=[],start=Date.now(),end=Math.floor(start/60000)*60000,begin=end-120*60000;
+ const state=createMarket(),history=[],backfill=[],start=Date.now(),end=Math.floor(start/60000)*60000,begin=end-120*60000;
  // Only already-closed exchange candles, validated against a fixed UTC window.
  for(const coin of COINS){
-  try{const raw=await publicInfo({type:'candleSnapshot',req:{coin,interval:'1m',startTime:begin,endTime:end-1}});history.push({coin,...mergeHistory(state,coin,raw,begin,end,Date.now())});}
+  try{const raw=await publicInfo({type:'candleSnapshot',req:{coin,interval:'1m',startTime:begin,endTime:end-1}});const received=Date.now();history.push({coin,...mergeHistory(state,coin,raw,begin,end,received)});backfill.push({coin,rows:raw,received});}
   catch(e){history.push({coin,error:String(e.message).slice(0,160)});}
  }
- const started=Date.now(),observer=createObserver({started}),socket=new WebSocket('wss://api.hyperliquid.xyz/ws');
+ const started=Date.now(),observer=createObserver({started});
+ journal?.append({kind:'start',started,begin,end,backfill});
+ const socket=new WebSocket('wss://api.hyperliquid.xyz/ws');
  let connected=false,done=false,messages=0,malformed=0,transportError=null,last=0,timer=null,tickTimer=null,pingTimer=null;
  return await new Promise((resolvePromise,reject)=>{
+  function observe(now){journal?.append({kind:'tick',now,connected});observer.tick(state,now,connected);}
   function finish(error=null){if(done)return;done=true;clearTimeout(timer);clearInterval(tickTimer);clearInterval(pingTimer);
-   try{const now=Math.max(Date.now(),last+1);if(now>last)observer.tick(state,now,connected);const report=observer.report(state,now,connected);report.history=history;report.received_messages=messages;report.malformed_messages=malformed;report.transport_error=transportError;socket.close();if(error)reject(error);else resolvePromise(report);}catch(e){reject(e);}}
+   try{const now=Math.max(Date.now(),last+1);if(error){socket.close();reject(error);return;}if(now>last)observe(now);const report=observer.report(state,now,connected);journal?.append({kind:'end',now,connected});report.history=history;report.received_messages=messages;report.malformed_messages=malformed;report.transport_error=transportError;socket.close();if(error)reject(error);else resolvePromise(report);}catch(e){reject(e);}}
   socket.addEventListener('open',()=>{if(done)return;connected=true;for(const sub of subscriptions())socket.send(JSON.stringify({method:'subscribe',subscription:sub}));});
-  socket.addEventListener('message',e=>{if(done||!connected)return;try{if(typeof e.data!=='string'||Buffer.byteLength(e.data)>262144){malformed++;return;}const x=JSON.parse(e.data);messages++;ingest(state,x,Date.now());}catch{malformed++;}});
+  socket.addEventListener('message',e=>{if(done||!connected)return;let x;try{if(typeof e.data!=='string'||Buffer.byteLength(e.data)>262144){malformed++;return;}x=JSON.parse(e.data);}catch{malformed++;return;}try{const received=Date.now();messages++;journal?.append({kind:'message',received,raw:e.data});ingest(state,x,received);}catch(error){finish(error);}});
   socket.addEventListener('error',()=>{transportError='public WebSocket error';connected=false;});
   socket.addEventListener('close',()=>{connected=false;});
-  tickTimer=setInterval(()=>{try{const now=Date.now();if(now<=last)throw Error('Clock did not advance');last=now;observer.tick(state,now,connected);}catch(e){finish(e);}},1000);
+  tickTimer=setInterval(()=>{try{const now=Date.now();if(now<=last)throw Error('Clock did not advance');last=now;observe(now);}catch(e){finish(e);}},1000);
   pingTimer=setInterval(()=>{if(socket.readyState===1)socket.send('{"method":"ping"}');},15000);
   timer=setTimeout(()=>finish(),seconds*1000);
  });
 }
 async function main(){
- process.umask(0o077);const [duration,out]=process.argv.slice(2);
+ process.umask(0o077);const [duration,out,journalPath]=process.argv.slice(2);
  if(!out)throw Error('Usage: node shadow_scanner.mjs SECONDS OUTPUT.json');
  const seconds=Number(duration);mkdirSync(dirname(resolve(out)),{recursive:true,mode:0o700});
- const r=await liveShadow(seconds);
+ const journal=journalPath?new ShadowJournal(journalPath):null;let r;try{r=await liveShadow(seconds,journal);if(journal)r.journal=journal.finish();}catch(e){journal?.abort();throw e;}
  writeFileSync(out,JSON.stringify(r,null,2),{flag:'wx',mode:0o600});
  console.log(JSON.stringify({healthy_ticks:r.healthy_ticks,total_ticks:r.ticks.length,observations:r.observation_count,dropped:r.dropped_observations,policy_results:Object.fromEntries(Object.entries(r.portfolios).map(([k,p])=>[k,{open:p.positions.length,closed:p.closed.length,enabled:p.enabled,halted:p.halted}])),no_exchange_orders:true,automatic_promotion:false}));
  if(!r.healthy_ticks||!r.received_messages||r.dropped_observations)process.exitCode=1;
