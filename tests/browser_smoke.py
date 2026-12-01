@@ -89,6 +89,7 @@ def main():
             page.route_web_socket('wss://api.hyperliquid.xyz/ws', route)
             page.route('https://api.hyperliquid.xyz/info', lambda r: r.fulfill(status=503, headers={'access-control-allow-origin':'*'}, body='unavailable fixture'))
             page.route('https://api.hyperliquid.xyz/info', lambda r: r.fulfill(json={'universe':[{'name':c,'szDecimals':3} for c in COINS]}, headers={'access-control-allow-origin':'*'}) if r.request.post_data_json.get('type')=='meta' else r.fulfill(status=503, headers={'access-control-allow-origin':'*'}, body='unavailable fixture'))
+            page.add_init_script("""if(!localStorage.getItem('ferrari-quant-paper-v1-indexeddb')&&!localStorage.getItem('ferrari-quant-paper-v1'))localStorage.setItem('ferrari-quant-paper-v1',JSON.stringify({version:1,paper:{cash:10000,positions:{},closed:[],last:{},enabled:false,halted:false,peak:10000,status:'PAUSED',events:[{time:0,message:'legacy migration fixture'}],nextId:1}}));""")
             page.goto('http://127.0.0.1:8871/')
             wait_dom(page, "document.querySelector('#status').textContent.includes('LIVE MIDS / BOOK LIVE')")
             wait_dom(page, "[...document.querySelectorAll('#quality tr')].filter(r=>r.textContent.includes('READY')).length===5")
@@ -125,14 +126,18 @@ def main():
             page.locator('#chart-period').select_option('1')
             page.locator('#candle').focus()
             page.keyboard.press('+')
-            page.locator('#opportunity-panel details summary').click()
+            page.locator('#strategy-context').locator('xpath=ancestor::details').locator('summary').click()
+            assert page.locator('#strategy-context tr').count()==5
+            assert 'UNAVAILABLE' in page.locator('#strategy-context').inner_text()
+            page.locator('#strategy-context').locator('xpath=ancestor::details').locator('summary').click()
+            page.locator('#session-journal summary').click()
             with page.expect_download() as journal_dl:
                 page.locator('#journal-export').click()
             assert journal_dl.value.suggested_filename=='ferrari-opportunity-journal.json'
             exported=json.loads(Path(journal_dl.value.path()).read_text())
             assert isinstance(exported['runs'],list) and 'outcomes' in exported['runs'][0]
             wait_dom(page, "!document.querySelector('#journal-storage').textContent.includes('Opening')")
-            page.locator('#opportunity-panel details summary').click()
+            page.locator('#session-journal summary').click()
 
             page.locator('#price-type').select_option('mark')
             assert page.locator('#price').inner_text()=='100.25'
@@ -170,14 +175,17 @@ def main():
             page.locator('#inference-clear').click()
             assert page.locator('#inference-status').inner_text()=='No snapshot loaded'
             page.locator('[data-workspace=paper]').click()
+            wait_dom(page, "localStorage.getItem('ferrari-quant-paper-v1-indexeddb')==='1'")
+            assert 'legacy migration fixture' in page.locator('#paper-events').inner_text()
             page.locator('#paper-start').click()
             wait_dom(page, "document.querySelector('#paper-status').textContent.includes('PAPER ACTIVE')")
             page.locator('#paper-pause').click()
-            assert 'PAUSED' in page.locator('#paper-status').inner_text()
+            wait_dom(page, "document.querySelector('#paper-status').textContent.includes('PAUSED')")
             with page.expect_download() as paper_dl:
                 page.locator('#paper-export').click()
             assert paper_dl.value.suggested_filename == 'ferrari-paper-session.json'
             page.locator('#paper-halt').click()
+            wait_dom(page, "document.querySelector('#paper-status').textContent.includes('HALTED')")
             assert page.locator('#paper-start').is_disabled()
             page.reload()
             page.locator('[data-workspace=paper]').click()

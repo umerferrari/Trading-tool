@@ -78,11 +78,12 @@ def main():
         page.locator('#paper-start').click()
         wait_dom(page, "document.querySelector('#paper-status').textContent.includes('PAPER ACTIVE')")
         page.locator('#paper-pause').click()
-        assert 'PAUSED' in page.locator('#paper-status').inner_text()
+        wait_dom(page, "document.querySelector('#paper-status').textContent.includes('PAUSED')")
         with page.expect_download() as paper_dl:
             page.locator('#paper-export').click()
         assert paper_dl.value.suggested_filename == 'ferrari-paper-session.json'
         page.locator('#paper-halt').click()
+        wait_dom(page, "document.querySelector('#paper-status').textContent.includes('HALTED')")
         assert page.locator('#paper-start').is_disabled()
         page.reload()
         page.locator('[data-workspace=paper]').click()
