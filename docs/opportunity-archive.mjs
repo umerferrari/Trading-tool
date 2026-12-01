@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Research observation archive. This does not authorize or simulate a fill.
 export const HORIZON_MS=300000;
+export const SCENARIO_FEE=.0005;
+// Directional close-only scenario, not an executed order or a stop/target outcome.
+function scenario(e,close){if(!['long','short'].includes(e.direction))return null;const signed=(e.direction==='long'?1:-1)*(close-e.entry),cost=(e.entry+close)*SCENARIO_FEE,net=(signed-cost)/(e.entry*(1+SCENARIO_FEE));return Number.isFinite(net)?{direction:e.direction,feePerSide:SCENARIO_FEE,netReturn:net,basis:'hypothetical entry to future candle close; no exit depth, slippage or funding'}:null;}
 export function outcomeFor(event,candles,now){
  if(event.event!=='DETECTED'||!Number.isSafeInteger(event.firstSeen)||!Number.isFinite(event.entry)||event.entry<=0)return null;
  // Use the first complete minute starting strictly after detection, never the partially observed bar.
@@ -8,7 +11,7 @@ export function outcomeFor(event,candles,now){
  if(now<end)return {status:'PENDING',end};
  const rows=(candles||[]).filter(x=>x.t>=start&&x.t<end).sort((a,b)=>a.t-b.t);
  if(rows.length!==5||rows.some((x,i)=>x.t!==start+i*60000||!Number.isFinite(x.c)||x.c<=0))return {status:'UNRESOLVED',end};
- return {status:'OBSERVED',end,close:rows.at(-1).c,change:rows.at(-1).c/event.entry-1};
+ const close=rows.at(-1).c,s=scenario(event,close);return {status:'OBSERVED',end,close,change:close/event.entry-1,...(s?{scenario:s}:{})};
 }
 export function archiveSummary(events,candles,now){
  const seen=new Set(),rows=[];
@@ -33,7 +36,7 @@ export function recoverOutcomes(run,candles,now){
  const prior=new Map((Array.isArray(run?.outcomes)?run.outcomes.slice(0,250):[]).map(x=>[x?.id,x]));
  return archiveSummary(events,candles,now).map(row=>{
   const old=prior.get(row.id);
-  if(old?.status==='OBSERVED'&&old.coin===row.coin&&old.firstSeen===row.firstSeen&&old.entry===row.entry&&old.end===row.end&&now>=row.end&&Number.isFinite(old.close)&&old.close>0&&Number.isFinite(old.change)&&Math.abs(old.change-(old.close/row.entry-1))<1e-10)return old;
+  if(old?.status==='OBSERVED'&&old.coin===row.coin&&old.firstSeen===row.firstSeen&&old.entry===row.entry&&old.end===row.end&&now>=row.end&&Number.isFinite(old.close)&&old.close>0&&Number.isFinite(old.change)&&Math.abs(old.change-(old.close/row.entry-1))<1e-10){const e=events.find(x=>x.id===row.id&&x.event==='DETECTED'),s=e&&scenario(e,old.close),{scenario:ignored,...frozen}=old;return {...frozen,...(s?{scenario:s}:{})};}
   return row;
  });
 }

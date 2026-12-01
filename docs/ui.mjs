@@ -1,5 +1,5 @@
 import {recoverOutcomes,recoverRuns,openArchive,saveRun,readRuns} from './opportunity-archive.mjs';
-import {newJournal,observeSetups} from './opportunity-journal.mjs';
+import {newJournal,observeSetups,restoreJournal} from './opportunity-journal.mjs';
 import {initChart} from './chart-view.mjs';
 import {professionalChart} from './pro-chart.mjs';
 import {parsePrecision,quoteFormat} from './quote-precision.mjs';
@@ -50,8 +50,13 @@ function line(g,x,y,X,Y,c){g.strokeStyle=c;g.beginPath();g.moveTo(x,y);g.lineTo(
 function series(id,arrays){const [g,w,h]=canvas(id);const all=arrays.flatMap(x=>x.v);if(all.length<2){empty(g,h);return;}const lo=Math.min(...all),hi=Math.max(...all),r=hi-lo||1;for(let i=1;i<5;i++)line(g,0,h*i/5,w,h*i/5,colors.line);for(const a of arrays)for(let i=1;i<a.v.length;i++)line(g,8+(i-1)*(w-16)/(a.v.length-1),h-8-(a.v[i-1]-lo)/r*(h-16),8+i*(w-16)/(a.v.length-1),h-8-(a.v[i]-lo)/r*(h-16),a.c);}
 const chart=initChart(),proChart=professionalChart(),journal=newJournal();
 const runId=globalThis.crypto?.randomUUID?.()||`${Date.now()}-${Math.random()}`;
-let archiveDb=null, archiveBusy=false, archiveKey='',archiveError=false, savedOutcomes=new Map(), recoveryBusy=false, recoveryAt=0;
-void openArchive().then(db=>{archiveDb=db;setText('journal-storage','Local archive ready · up to 20 page runs');}).catch(()=>{archiveError=true;setText('journal-storage','Local archive unavailable · export this session');});
+let archiveDb=null, archiveBusy=false, archiveKey='',archiveError=false, savedOutcomes=new Map(), recoveryBusy=false, recoveryAt=0,journalWriter=false;
+async function initJournal(lock){
+ try{archiveDb=await openArchive();if(lock){restoreJournal(journal,await readRuns(archiveDb),Date.now());journalWriter=true;setText('journal-storage','Local archive ready · single writer · up to 20 page runs');}else setText('journal-storage','Read-only archive · journal writer locked by another tab or unavailable');}
+ catch{archiveError=true;journalWriter=!!lock;setText('journal-storage',lock?'Local archive unavailable · export this session':'Local archive unavailable · journal recording disabled');}
+}
+if(!navigator.locks)void initJournal(null);
+else navigator.locks.request('ferrari-opportunity-journal-writer',{mode:'exclusive',ifAvailable:true},async lock=>{await initJournal(lock);if(lock)await new Promise(()=>{});}).catch(()=>setText('journal-storage','Journal writer lock unavailable · recording disabled'));
 function updateArchive(now){
  const rows=recoverOutcomes({events:journal.events,outcomes:[...savedOutcomes.values()]},state.candles,now);
  savedOutcomes=new Map(rows.map(x=>[x.id,x]));
@@ -66,7 +71,7 @@ function updateArchive(now){
  archiveBusy=true;const run={id:runId,updated:now,events:structuredClone(journal.events),outcomes:structuredClone(outcomes)};
  void saveRun(archiveDb,run).then(()=>{archiveKey=key;setText('journal-storage','Local archive saved · up to 20 page runs');}).catch(()=>{archiveError=true;setText('journal-storage','Archive write failed · export this session');}).finally(()=>{archiveBusy=false;});
 }
-$('journal-export').onclick=async()=>{const current={id:runId,updated:Date.now(),events:journal.events,outcomes:[...savedOutcomes.values()]};let runs=[];try{if(archiveDb)runs=await readRuns(archiveDb);}catch{setText('journal-storage','Archive read failed · exporting this session only');}const data={mode:'observed setup research only / no execution performance',runs:[current,...runs.filter(r=>r.id!==runId)]};const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='ferrari-opportunity-journal.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+$('journal-export').onclick=async()=>{const current={id:runId,updated:Date.now(),events:journal.events,outcomes:[...savedOutcomes.values()]};let runs=[];try{if(archiveDb)runs=await readRuns(archiveDb);}catch{setText('journal-storage','Archive read failed · exporting this session only');}const data={mode:'observed setup research and labeled hypothetical close-only fee scenarios / no execution performance',runs:[current,...runs.filter(r=>r.id!==runId)]};const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='ferrari-opportunity-journal.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 function renderWatchlist(ms,now,online){
  const order=$('watchlist-sort').value;const rows=ms.map(m=>({...m,quote:priceQuotes(state,m.coin,now,online).last}));if(order==='momentum')rows.sort((a,b)=>(b.mom??-Infinity)-(a.mom??-Infinity));else if(order==='spread')rows.sort((a,b)=>(a.spread??Infinity)-(b.spread??Infinity));
  const body=$('watchlist');for(const [i,m] of rows.entries()){const tr=body.rows[i]||body.insertRow();let td=tr.cells[0]||tr.insertCell();let button=td.firstElementChild;if(!button){button=document.createElement('button');button.className='watchlist-market';td.append(button);button.onclick=()=>{$('coin').value=button.dataset.coin;$('coin').dispatchEvent(new Event('change'));};}button.dataset.coin=m.coin;button.textContent=m.coin+'-PERP';button.setAttribute('aria-pressed',String(m.coin===$('coin').value));const values=[m.quote?.ambiguous?'Ambiguous':formatQuote(m.quote?.value,m.coin,true),pct(online?m.mom:null),num(online?m.spread:null,3),online&&m.valid?'READY':'WAIT'];values.forEach((v,j)=>{const cell=tr.cells[j+1]||tr.insertCell();if(cell.textContent!==v)cell.textContent=v;});}
@@ -100,7 +105,7 @@ function renderOpportunities(markets,now,online){
  const setups=markets.map(m=>paperEligibility(state,m,now,online));
  if(!$('opportunity-panel').hidden)table('strategy-context',markets.map(m=>{const x=researchContext(online&&m.valid?(state.candles[m.coin]||[]):[],now);return [m.coin,pct(x.trend5),pct(x.trend15),pct(x.volatility),pct(x.band),x.status];}));
  if(!$('opportunity-panel').hidden){const selected=setups.find(x=>x.coin===$('coin').value);setText('decision-market',selected?selected.coin+' · '+selected.status+' · '+selected.reason:'No selected market');table('decision-checks',(selected?.checks||[]).map(g=>[g.name,g.pass?'PASS':'BLOCKED',typeof g.observed==='number'?num(g.observed,8):g.observed??'Unavailable',g.required]));}
- observeSetups(journal,setups,now);updateArchive(now);if(!$('opportunity-panel').hidden)table('opportunity-journal',journal.events.slice(0,20).map(x=>[new Date(x.at).toISOString().slice(11,19),x.coin,x.event,x.reason]));
+ if(journalWriter){observeSetups(journal,setups,now);updateArchive(now);}if(!$('opportunity-panel').hidden)table('opportunity-journal',journal.events.slice(0,20).map(x=>[new Date(x.at).toISOString().slice(11,19),x.coin,x.event,x.reason]));
  const count=setups.filter(x=>x.status==='PAPER ELIGIBLE').length;
  $('opportunity-summary').textContent=!online?'FEED OFFLINE · no current setups':count?`${count} eligible paper setup${count===1?'':'s'} · paper research only`:setups.some(x=>x.status==='BLOCKED')?'MARKET WATCH · portfolio blocked':'NO SETUP · waiting for qualifying market conditions';
  if($('opportunity-panel').hidden)return;
