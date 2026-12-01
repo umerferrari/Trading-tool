@@ -1,7 +1,7 @@
 name: release-live-acceptance
 on:
   pull_request:
-    paths: ['.github/workflows/release-live-acceptance.yml', 'tests/continuous_live_acceptance.py', 'price_reference_csv.py', 'AUDIT-REMEDIATION.md']
+    paths: ['.github/workflows/release-live-acceptance.yml', 'tests/continuous_live_acceptance.py', 'price_reference_csv.py', 'AUDIT-REMEDIATION.md', 'tests/live_soak.py']
   workflow_dispatch:
     inputs:
       expected_commit:
@@ -33,6 +33,15 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - name: Unmocked live browser E2E
         run: python tests/live_browser.py
+      - name: Bounded real-feed soak and persisted layout acceptance
+        run: python tests/live_soak.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-soak-evidence
+          path: qa-live-evidence
+          if-no-files-found: warn
+          retention-days: 14
       - name: Read-only testnet connectivity
         run: python testnet_probe.py
 
