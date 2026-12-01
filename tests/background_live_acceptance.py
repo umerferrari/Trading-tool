@@ -9,6 +9,7 @@ import time
 from urllib.request import urlopen
 from playwright.sync_api import sync_playwright
 from live_browser import wait_dom
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from host_monitor import Monitor,observe
 
 def wait_until(fn,timeout=45):

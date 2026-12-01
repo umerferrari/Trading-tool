@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import time
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from host_monitor import Monitor,observe
 from prospective_review import export_review,verify_review
 from urllib.request import urlopen, Request
