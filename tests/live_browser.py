@@ -59,7 +59,8 @@ def main():
         wait_dom(page, "document.querySelector('#history-status').textContent.includes('5/5 markets')", timeout=30000)
         # Real public trade tape and candle stream must arrive, not synthetic fixtures.
         wait_dom(page, "document.querySelectorAll('#tape tr').length>0", timeout=90000)
-        wait_dom(page, "[...document.querySelectorAll('#quality tr')].every(r=>r.cells[3].textContent!=='—')", timeout=90000)
+        page.locator('[data-workspace=health]').click()
+        wait_dom(page, "document.querySelectorAll('#quality tr').length===5 && [...document.querySelectorAll('#quality tr')].every(r=>r.cells[3].textContent!=='—')", timeout=90000)
         page.locator('[data-workspace=analytics]').click()
         page.locator('#notional').select_option('1000')
         with page.expect_download() as download:
