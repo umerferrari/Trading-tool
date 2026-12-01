@@ -20,6 +20,7 @@ export function replayTape(archive,run){
   if(ingest(state,msg,row.received))accepted++;else ignored++;
  }
  if(!records)throw Error('Run not retained');
+ if((archive.unpersistedLoss??0)>0||(archive.pending??0)>0)knownLoss=true;
  const trustworthy=connected&&!knownLoss;
  return {schema:1,run,records,attempts,accepted,ignored,gaps,backwardClock,connected,knownLoss,evicted:archive.evicted,
   markets:COINS.map(coin=>({coin,retained:(state.trades[coin]||[]).length,discarded:state.tradeCoverage[coin]?.discarded??0,fault:state.tradeFaults[coin]??null,last:trustworthy?priceQuotes(state,coin,received,true).last:null})),

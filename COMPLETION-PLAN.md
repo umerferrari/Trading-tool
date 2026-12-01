@@ -1,8 +1,8 @@
 # Consolidated completion plan — Ferrari Quant Desk
 
-Baseline: 68 audit findings, 37 implemented, 26 partial, 5 open, as recorded in the updated remediation register. All 31 outstanding findings must retain their existing status until their acceptance criteria are demonstrated. This plan is not a claim of 100% completion.
+Baseline: 68 audit findings, 38 implemented, 25 partial, 5 open, as recorded in the updated remediation register. All 30 outstanding findings must retain their existing status until their acceptance criteria are demonstrated. This plan is not a claim of 100% completion.
 
-## Acceptance matrix: all 26 partial findings
+## Acceptance matrix: all 25 partial findings
 
 | ID | Remaining work | Required evidence / dependency |
 |---|---|---|
@@ -23,7 +23,6 @@ Baseline: 68 audit findings, 37 implemented, 26 partial, 5 open, as recorded in 
 | TR-04 | Restore historical observations and cross-run setup lifecycle without duplicate detections | Reload, expiry, retention and multi-tab tests |
 | TR-05 | Distinguish observed close movement from executable, cost-aware hypothetical outcomes | Reproducible replay with fee/depth/latency assumptions; no fabricated fills |
 | PF-02 | Skip unchanged analytics chart redraw, minimize hidden work | Render counts and live browser profiling |
-| PF-04 | Incremental stream indices and bounded aggregation | Multi-market duplicate/gap/replay correctness and stress tests |
 | PF-07 | Define and verify device/feed performance budgets | Documented test machine, load, long tasks and duration; sustained measurements |
 | BE-02 | Deliver current and expired ML status reliably | Local real-data acceptance already passed; authorized persistent host required for public continuous delivery |
 | BE-09 | Monitor worker heartbeats, unavailable states and recovery | Hosted health checks and uptime evidence after authorized host provision |

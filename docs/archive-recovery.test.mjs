@@ -6,3 +6,5 @@ test('preserve previously observed outcome through missing or revised history',(
 test('gaps remain unresolved and invalid historical outcome cannot override',()=>{const x=recoverOutcomes({events:[e],outcomes:[{id:e.id,status:'OBSERVED',close:999}]},{BTC:rows.slice(1)},t+360000);assert.equal(x[0].status,'UNRESOLVED');});
 
 test('recovery retains first observed close and recomputes its fee scenario from original direction',()=>{const event={...e,direction:'short'},old={id:e.id,coin:e.coin,firstSeen:t,entry:100,status:'OBSERVED',end:t+360000,close:98,change:-.02,scenario:{netReturn:999}};const r=recoverOutcomes({events:[event],outcomes:[old]},{BTC:rows},t+720000)[0];assert.equal(r.close,98);assert.ok(Math.abs(r.scenario.netReturn-(2-.099)/100.05)<1e-12);});
+
+test('independent retained observations survive transition churn and preserve frozen outcome',()=>{const run={events:Array.from({length:250},()=>({event:'REAPPEARED'})),observations:[e],outcomes:[]};const first=recoverOutcomes(run,{BTC:rows},t+360000);assert.equal(first.length,1);assert.equal(first[0].close,105);assert.deepEqual(recoverOutcomes({...run,outcomes:first},{BTC:[]},t+720000),first);});

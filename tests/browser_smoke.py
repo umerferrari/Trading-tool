@@ -92,7 +92,11 @@ def main():
             page.add_init_script("""if(!localStorage.getItem('ferrari-quant-paper-v1-indexeddb')&&!localStorage.getItem('ferrari-quant-paper-v1'))localStorage.setItem('ferrari-quant-paper-v1',JSON.stringify({version:1,paper:{cash:10000,positions:{},closed:[],last:{},enabled:false,halted:false,peak:10000,status:'PAUSED',events:[{time:0,message:'legacy migration fixture'}],nextId:1}}));""")
             page.goto('http://127.0.0.1:8871/')
             wait_dom(page, "document.querySelector('#status').textContent.includes('LIVE MIDS / BOOK LIVE')")
+            assert page.locator('#quality tr').count()==0 and page.locator('#corr tr').count()==0
+            page.locator('[data-workspace=health]').click()
             wait_dom(page, "[...document.querySelectorAll('#quality tr')].filter(r=>r.textContent.includes('READY')).length===5")
+            assert page.locator('#corr tr').count()==0
+            page.locator('[data-workspace=overview]').click()
             wait_dom(page, "document.querySelector('#q-mark').textContent==='100.25' && document.querySelector('#q-last').textContent==='100'")
             assert page.locator('#price').inner_text()=='100'
             assert 'exchange event time' in page.locator('#price-age').inner_text()
@@ -112,7 +116,7 @@ def main():
             page.locator('#decision-evidence summary').click()
             # Previous page run with a pending observation, still inside the fixture's retained history.
             await_seed = """async () => {
-              const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('ferrari-opportunity-archive',1);r.onupgradeneeded=()=>r.result.createObjectStore('runs',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+              const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('ferrari-opportunity-archive');r.onupgradeneeded=()=>r.result.createObjectStore('runs',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
               const firstSeen=Math.floor(Date.now()/60000)*60000-8*60000+1;
               await new Promise((resolve,reject)=>{const tx=db.transaction('runs','readwrite');tx.objectStore('runs').put({id:'qa-prior-run',updated:firstSeen,events:[{id:'qa-prior-observation',event:'DETECTED',coin:'BTC',firstSeen,entry:100}],outcomes:[]});tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);tx.onerror=()=>reject(tx.error);});
               db.close();
@@ -177,14 +181,22 @@ def main():
             wait_dom(page, "document.querySelector('#raw-tape-replay-status').textContent.includes('Retained diagnostic replay:')")
             page.locator('[data-workspace=overview]').click()
             wait_dom(page, "document.querySelector('#chart-profile').textContent.includes('cache hits')")
+            stats=page.evaluate("""() => {const p=document.querySelector('#chart-profile'),sel=document.querySelector('#price-type');const stamp=Math.floor(Date.now()/60000);const before=p.textContent;sel.dispatchEvent(new Event('change'));const a=p.textContent;sel.dispatchEvent(new Event('change'));return {a,b:p.textContent,before,same:stamp===Math.floor(Date.now()/60000)}}""")
+            if stats['same']:
+                import re
+                a1=re.search(r'Canvas (\d+) draws / (\d+) skips · Professional (\d+) conversions / (\d+) series writes',stats['a'])
+                a2=re.search(r'Canvas (\d+) draws / (\d+) skips · Professional (\d+) conversions / (\d+) series writes',stats['b'])
+                assert a1 and a2 and a1[1]==a2[1] and int(a2[2])>int(a1[2]) and a1[3]==a2[3] and a1[4]==a2[4]
+            retained=page.evaluate("""async () => {const {openArchive,saveRun,readArchiveInfo}=await import('/opportunity-archive.mjs');const {openTapeArchive,appendTape,readTape}=await import('/raw-tape-archive.mjs');const db=await openArchive(indexedDB,'qa-retention');for(let i=0;i<22;i++)await saveRun(db,{id:'r'+i,updated:i+1,events:[],observations:[],known:[],outcomes:[]});const x=await readArchiveInfo(db);db.close();const raw=await openTapeArchive(indexedDB,'qa-raw-retention');await appendTape(raw,Array.from({length:1002},(_,i)=>({run:'qa',kind:'attempt',received:i,raw:null})));const r=await readTape(raw);raw.close();return {runs:x.runs.length,evicted:x.evictedRuns,first:x.runs[0].id,raw:r.retained,rawEvicted:r.evicted,rawFirst:r.records[0].received};}""")
+            assert retained=={'runs':20,'evicted':2,'first':'r21','raw':1000,'rawEvicted':2,'rawFirst':2}
             assert 'WAIT' in page.locator('#opportunities').inner_text()
             assert page.locator('#paper-panel').is_hidden()
             page.locator('[data-workspace=paper]').click()
             assert page.locator('#market-panel').is_hidden() and page.locator('#paper-panel').is_visible()
             page.locator('[data-workspace=overview]').click()
             assert 'HYPERLIQUID%3ABTCUSDC.P' in page.locator('#tv-symbol').get_attribute('href')
-            wait_dom(page, "document.querySelector('#corr tr td:nth-child(2)').textContent==='1'")
             page.locator('[data-workspace=analytics]').click()
+            wait_dom(page, "document.querySelector('#corr tr td:nth-child(2)')?.textContent==='1'")
             page.locator('#notional').select_option('50000')
             wait_dom(page, "document.querySelector('#liquidity').textContent.includes('100%')")
             with page.expect_download() as dl:

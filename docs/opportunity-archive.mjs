@@ -19,20 +19,21 @@ export function archiveSummary(events,candles,now){
  return rows;
 }
 // Independent page runs avoid cross-tab overwrites. Archive writes are async and bounded.
-export async function openArchive(factory=globalThis.indexedDB){
+export async function openArchive(factory=globalThis.indexedDB,name='ferrari-opportunity-archive'){
  if(!factory)throw Error('IndexedDB unavailable');
- const db=await new Promise((resolve,reject)=>{const r=factory.open('ferrari-opportunity-archive',1);r.onupgradeneeded=()=>r.result.createObjectStore('runs',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error('Archive blocked'));});
+ const db=await new Promise((resolve,reject)=>{const r=factory.open(name,2);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('runs'))r.result.createObjectStore('runs',{keyPath:'id'});if(!r.result.objectStoreNames.contains('meta'))r.result.createObjectStore('meta');};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error('Archive blocked'));});
  db.onversionchange=()=>db.close();return db;
 }
 export function saveRun(db,run){
- return new Promise((resolve,reject)=>{const tx=db.transaction('runs','readwrite'),store=tx.objectStore('runs');store.put(run);const req=store.getAll();req.onsuccess=()=>{const rows=req.result.sort((a,b)=>b.updated-a.updated||a.id.localeCompare(b.id));for(const old of rows.slice(20))store.delete(old.id);};tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('Archive aborted'));});
+ return new Promise((resolve,reject)=>{const tx=db.transaction(['runs','meta'],'readwrite'),store=tx.objectStore('runs'),meta=tx.objectStore('meta');let result;store.put(run);const req=store.getAll();req.onsuccess=()=>{const rows=req.result.sort((a,b)=>b.updated-a.updated||a.id.localeCompare(b.id));const removed=rows.slice(20);for(const old of removed)store.delete(old.id);const count=meta.get('evictedRuns');count.onsuccess=()=>{const evicted=(count.result??0)+removed.length;meta.put(evicted,'evictedRuns');result={retained:rows.length-removed.length,evicted};};};tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('Archive aborted'));});
 }
-export function readRuns(db){return new Promise((resolve,reject)=>{const tx=db.transaction('runs','readonly'),r=tx.objectStore('runs').getAll();r.onsuccess=()=>resolve(r.result.sort((a,b)=>b.updated-a.updated));r.onerror=()=>reject(r.error);});}
+export function readArchiveInfo(db){return new Promise((resolve,reject)=>{const tx=db.transaction(['runs','meta'],'readonly'),r=tx.objectStore('runs').getAll(),m=tx.objectStore('meta').get('evictedRuns');tx.oncomplete=()=>resolve({runs:r.result.sort((a,b)=>b.updated-a.updated),evictedRuns:m.result??0});tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('Archive read aborted'));});}
+export async function readRuns(db){return (await readArchiveInfo(db)).runs;}
 
 // Re-evaluate unresolved observations from previous page runs without inventing fills.
 // Preserve the first completed observation, including when exchange history later changes.
 export function recoverOutcomes(run,candles,now){
- const events=Array.isArray(run?.events)?run.events.slice(0,250):[];
+ const events=Array.isArray(run?.observations)?run.observations.slice(0,250):Array.isArray(run?.events)?run.events.slice(0,250):[];
  const prior=new Map((Array.isArray(run?.outcomes)?run.outcomes.slice(0,250):[]).map(x=>[x?.id,x]));
  return archiveSummary(events,candles,now).map(row=>{
   const old=prior.get(row.id);
