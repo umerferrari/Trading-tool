@@ -16,6 +16,10 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r requirements-research.txt
       - run: python -m unittest -v test_advanced test_challenger test_execution_lab test_live_research test_public_research test_continuous test_testnet_execution test_operations test_price_reconcile test_price_reference_csv test_directional_validation test_research_server test_background_paper test_backend_state test_research_bundle test_prospective_quality test_roundtrip_replay test_host_monitor test_prospective_review
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test_host_tape.mjs
       - run: python -m py_compile advanced.py book_replay.py research_cycle.py testnet_probe.py challenger.py execution_lab.py continuous.py testnet_execution.py price_reference_csv.py background_paper.py research_server.py research_bundle.py prospective_quality.py roundtrip_replay.py test_roundtrip_replay.py host_monitor.py prospective_review.py test_host_monitor.py test_prospective_review.py
   external-read-only:
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
@@ -69,4 +73,24 @@ jobs:
         with:
           name: bounded-depth-replay-evidence-${{ github.run_attempt }}
           path: /tmp/depth-probe/
+          retention-days: 7
+
+  bounded-host-tape:
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          mkdir -p /tmp/host-tape-evidence
+          node host_tape.mjs capture /tmp/host-tape-evidence/trades.sqlite3 20 /tmp/host-tape-evidence/replay.json
+          node --input-type=module -e 'import fs from "node:fs";const x=JSON.parse(fs.readFileSync("/tmp/host-tape-evidence/replay.json","utf8"));if(!x.replay.accepted||!x.archive.records.some(r=>r.kind==="disconnected"))throw Error("No retained real public trade batches");console.log(JSON.stringify({records:x.archive.retained,accepted:x.replay.accepted,evicted:x.archive.evicted,knownLoss:x.replay.knownLoss,completeExchangeCoverage:false}));'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bounded-host-tape-${{ github.run_attempt }}
+          path: /tmp/host-tape-evidence/
           retention-days: 7

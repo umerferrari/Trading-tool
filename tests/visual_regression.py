@@ -41,7 +41,16 @@ def reference_docs(folder):
         shutil.copyfile(ROOT/'docs/vendor'/name,folder/'docs/vendor'/name)
     return folder/'docs'
 
-def capture(browser,url,folder):
+# Require actual series paint, not merely an initialized canvas or textual OHLC.
+# Green candlestick pixels are stable in the pinned fixture and present on the
+# pane itself; legend text and axis labels are not counted.
+PAINTED="""[...document.querySelectorAll('#pro-chart canvas')].some(c=>{
+ if(c.width<100||c.height<100)return false;
+ const ctx=c.getContext('2d');if(!ctx)return false;
+ const a=ctx.getImageData(0,0,c.width,c.height).data;let green=0;
+ for(let i=0;i<a.length;i+=4)if(a[i]===53&&a[i+1]===211&&a[i+2]===154&&a[i+3]===255&&++green>=40)return true;
+ return false;})"""
+def capture(browser,url,folder,reference=False):
     folder.mkdir(parents=True,exist_ok=True)
     records=[]
     for viewport in CONTRACT['viewports']:
@@ -68,20 +77,33 @@ def capture(browser,url,folder):
             wait_dom(page,"document.querySelector('#paper-status').textContent.includes('PAUSED') && document.querySelector('#public-status').dataset.state==='unavailable'")
             for workspace in CONTRACT['workspaces']:
                 page.locator('[data-workspace='+workspace+']').click()
+                if workspace in ('overview','markets') and not reference:wait_dom(page,PAINTED)
                 if workspace in ('opportunities','analytics'):
                     wait_dom(page,"document.querySelectorAll('#liquidity tr').length===5")
                 if workspace=='analytics':
                     wait_dom(page,"document.querySelectorAll('#corr tr').length===5 && document.querySelectorAll('#volatility tr').length===5")
                 if workspace=='health':
                     wait_dom(page,"[...document.querySelectorAll('#quality tr')].filter(r=>r.textContent.includes('READY')).length===5")
+                # Explicit full-document viewport avoids the screenshot API changing
+                # layout dimensions while the canvas compositor is painting.
+                page.evaluate('window.scrollTo(0,0)')
+                height=page.evaluate('Math.max(innerHeight,document.documentElement.scrollHeight)')
+                page.set_viewport_size({'width':viewport['width'],'height':height})
+                page.evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
+                if workspace in ('overview','markets'):
+                    if not reference:wait_dom(page,PAINTED)
+                    page.locator('#chart-reset').click()
+                    wait_dom(page,PAINTED)
                 page.evaluate('window.scrollTo(0,0)')
                 page.mouse.move(0,0)
                 page.wait_for_timeout(350)
-                assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+                if workspace in ('overview','markets'):wait_dom(page,PAINTED)
+                assert page.evaluate('document.documentElement.scrollWidth<=innerWidth && document.documentElement.scrollHeight<=innerHeight')
                 name=f"{workspace}-{viewport['width']}.png"
                 masks=[page.locator(s) for s in CONTRACT['masked_selectors'] if page.locator(s).is_visible()]
-                page.screenshot(path=str(folder/name),full_page=True,animations='disabled',caret='hide',mask=masks,mask_color='#20110e')
+                page.screenshot(path=str(folder/name),full_page=False,animations='disabled',caret='hide',mask=masks,mask_color='#20110e')
                 records.append(name)
+                page.set_viewport_size(viewport)
             assert not errors,errors
         finally:context.close()
     return records
@@ -112,7 +134,7 @@ def main():
     with tempfile.TemporaryDirectory() as temp,sync_playwright() as pw:
         reference=reference_docs(Path(temp));browser=pw.chromium.launch(headless=True)
         try:
-            with server(reference) as url:expected=capture(browser,url,output/'reference')
+            with server(reference) as url:expected=capture(browser,url,output/'reference',reference=True)
             with server(ROOT/'docs') as url:actual=capture(browser,url,output/'candidate')
             assert expected==actual and len(expected)==21
             page=browser.new_page(viewport={'width':32,'height':32})

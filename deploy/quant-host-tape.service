@@ -1,0 +1,13 @@
+[Unit]
+Description=Ferrari Quant bounded public trade archive (read only)
+After=network-online.target
+[Service]
+Type=simple
+WorkingDirectory=%h/Trading-tool
+ExecStart=/usr/bin/node host_tape.mjs capture data/host-tape/trades.sqlite3 0
+Restart=on-failure
+RestartSec=20
+NoNewPrivileges=true
+UMask=0077
+[Install]
+WantedBy=default.target
