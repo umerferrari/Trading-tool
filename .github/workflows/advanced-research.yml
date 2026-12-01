@@ -15,8 +15,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements-research.txt
-      - run: python -m unittest -v test_advanced test_challenger test_execution_lab test_live_research test_public_research test_continuous test_testnet_execution test_operations test_price_reconcile test_price_reference_csv test_directional_validation test_research_server
-      - run: python -m py_compile advanced.py book_replay.py research_cycle.py testnet_probe.py challenger.py execution_lab.py continuous.py testnet_execution.py price_reference_csv.py
+      - run: python -m unittest -v test_advanced test_challenger test_execution_lab test_live_research test_public_research test_continuous test_testnet_execution test_operations test_price_reconcile test_price_reference_csv test_directional_validation test_research_server test_background_paper test_backend_state
+      - run: python -m py_compile advanced.py book_replay.py research_cycle.py testnet_probe.py challenger.py execution_lab.py continuous.py testnet_execution.py price_reference_csv.py background_paper.py research_server.py
   external-read-only:
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
     runs-on: ubuntu-24.04

@@ -35,7 +35,24 @@ def status_payload(path, now=None):
         return {**{k:x[k] for k in ('schema','status','checked_at_ms','market','interval','model_id')},'inference':i,'validation':v}
     except (OSError,ValueError,TypeError,AttributeError):return unavailable
 
-def handler_for(docs, status_path):
+def paper_payload(path, now=None):
+    now=int(time.time()*1000) if now is None else now
+    off={'schema':1,'mode':'backend sampled-mid paper only','status':'unavailable','checked_at_ms':now,'sample_at_ms':None,'equity':None,'enabled':False,'halted':None,'position_count':None,'closed_retained':None}
+    if path is None:return off
+    try:
+        with Path(path).open('rb') as f: raw=f.read(8193)
+        if len(raw)>8192:return off
+        x=json.loads(raw)
+        if x.get('schema')!=1 or x.get('mode')!=off['mode'] or x.get('status')!='available':return off
+        checked=x.get('checked_at_ms');sample=x.get('sample_at_ms');equity=x.get('equity')
+        if type(checked) is not int or type(sample) is not int or not 0<=now-checked<15000 or not 0<=checked-sample<15000 or not 0<=now-sample<15000:return off
+        if type(equity) not in (int,float) or not math.isfinite(equity) or equity<=0:return off
+        if type(x.get('enabled')) is not bool or type(x.get('halted')) is not bool or (x['enabled'] and x['halted']):return off
+        if type(x.get('position_count')) is not int or not 0<=x['position_count']<=3 or type(x.get('closed_retained')) is not int or not 0<=x['closed_retained']<=100:return off
+        return {k:x[k] for k in off}
+    except (OSError,ValueError,TypeError,AttributeError,KeyError,OverflowError):return off
+
+def handler_for(docs, status_path, paper_path=None):
     root=Path(docs).resolve()
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -44,8 +61,11 @@ def handler_for(docs, status_path):
             if host not in allowed or (self.headers.get('Origin') and self.headers['Origin'] not in {'http://'+h for h in allowed}):
                 self.send_error(403);return
             path=unquote(urlsplit(self.path).path)
-            if path=='/continuous-status.json':
-                data=json.dumps(status_payload(status_path),allow_nan=False).encode()
+            if path in ('/continuous-status.json','/desk-state.json'):
+                now=int(time.time()*1000)
+                payload=status_payload(status_path,now)
+                if path=='/desk-state.json':payload={'schema':1,'checked_at_ms':now,'research':payload,'backend_paper':paper_payload(paper_path,now)}
+                data=json.dumps(payload,allow_nan=False).encode()
                 self.send_response(200);self.send_header('Content-Type','application/json');self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.end_headers();self.wfile.write(data);return
             if path=='/':path='/index.html'
             if any(part.startswith('.') for part in path.split('/') if part):
@@ -59,7 +79,7 @@ def handler_for(docs, status_path):
     return Handler
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--status',default='data/continuous/status.json');p.add_argument('--port',type=int,default=8766);a=p.parse_args()
-    with ThreadingHTTPServer(('127.0.0.1',a.port),handler_for(Path(__file__).parent/'docs',a.status)) as server:
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--status',default='data/continuous/status.json');p.add_argument('--paper-status',default='data/backend-paper/status.json');p.add_argument('--port',type=int,default=8766);a=p.parse_args()
+    with ThreadingHTTPServer(('127.0.0.1',a.port),handler_for(Path(__file__).parent/'docs',a.status,a.paper_status)) as server:
         print(f'Read-only loopback desk: http://127.0.0.1:{server.server_port}/',flush=True);server.serve_forever()
 if __name__=='__main__':main()

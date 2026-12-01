@@ -1,0 +1,13 @@
+[Unit]
+Description=Ferrari Quant independent background paper research (paused by default)
+After=network-online.target
+[Service]
+Type=simple
+WorkingDirectory=%h/Trading-tool
+ExecStart=%h/Trading-tool/.venv/bin/python background_paper.py
+Restart=on-failure
+RestartSec=15
+NoNewPrivileges=true
+UMask=0077
+[Install]
+WantedBy=default.target
