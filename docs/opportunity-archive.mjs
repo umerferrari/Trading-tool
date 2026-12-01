@@ -25,3 +25,33 @@ export function saveRun(db,run){
  return new Promise((resolve,reject)=>{const tx=db.transaction('runs','readwrite'),store=tx.objectStore('runs');store.put(run);const req=store.getAll();req.onsuccess=()=>{const rows=req.result.sort((a,b)=>b.updated-a.updated||a.id.localeCompare(b.id));for(const old of rows.slice(20))store.delete(old.id);};tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('Archive aborted'));});
 }
 export function readRuns(db){return new Promise((resolve,reject)=>{const tx=db.transaction('runs','readonly'),r=tx.objectStore('runs').getAll();r.onsuccess=()=>resolve(r.result.sort((a,b)=>b.updated-a.updated));r.onerror=()=>reject(r.error);});}
+
+// Re-evaluate unresolved observations from previous page runs without inventing fills.
+// Preserve the first completed observation, including when exchange history later changes.
+export function recoverOutcomes(run,candles,now){
+ const events=Array.isArray(run?.events)?run.events.slice(0,250):[];
+ const prior=new Map((Array.isArray(run?.outcomes)?run.outcomes.slice(0,250):[]).map(x=>[x?.id,x]));
+ return archiveSummary(events,candles,now).map(row=>{
+  const old=prior.get(row.id);
+  if(old?.status==='OBSERVED'&&old.coin===row.coin&&old.firstSeen===row.firstSeen&&old.entry===row.entry&&old.end===row.end&&now>=row.end&&Number.isFinite(old.close)&&old.close>0&&Number.isFinite(old.change)&&Math.abs(old.change-(old.close/row.entry-1))<1e-10)return old;
+  return row;
+ });
+}
+export function recoverRuns(db,candles,now,currentId){
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('runs','readwrite'),store=tx.objectStore('runs'),req=store.getAll();
+  let summary={runs:0,observed:0,pending:0,unresolved:0};
+  req.onsuccess=()=>{
+   try{
+    for(const run of req.result){
+     if(run.id===currentId)continue;
+     const outcomes=recoverOutcomes(run,candles,now);
+     if(JSON.stringify(outcomes)!==JSON.stringify(run.outcomes))store.put({...run,outcomes});
+     summary.runs++;
+     for(const x of outcomes)if(x.status==='OBSERVED')summary.observed++;else if(x.status==='PENDING')summary.pending++;else summary.unresolved++;
+    }
+   }catch(e){tx.abort();reject(e);}
+  };
+  tx.oncomplete=()=>resolve(summary);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('Archive recovery aborted'));
+ });
+}

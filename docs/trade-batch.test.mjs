@@ -1,0 +1,6 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {createMarket,ingest,priceQuotes,metrics} from './market.mjs';
+const now=1800000000000;
+const trade=(tid,time=now,px=100,coin='BTC')=>({coin,tid,time,px,sz:1,side:'B'});
+test('batch sorts across markets, deduplicates and retains same-time ambiguity',()=>{const s=createMarket();assert.ok(ingest(s,{channel:'trades',data:[trade(1,now),trade(2,now-100),trade(1,now),trade(3,now,101),trade(1,now,200,'ETH')]},now));assert.deepEqual(s.trades.BTC.map(x=>x.id),['2','1','3']);assert.equal(s.trades.ETH.length,1);assert.ok(priceQuotes(s,'BTC',now).last.ambiguous);assert.equal(metrics(s,'BTC',now).buy,301);});
+test('identity conflict within batch latches even before trim',()=>{const s=createMarket();ingest(s,{channel:'trades',data:[trade(1),trade(1,now,101)]},now);assert.equal(s.trades.BTC.length,1);assert.ok(s.tradeFaults.BTC);});
+test('bounded retained tape and separate timestamp identity',()=>{const s=createMarket();ingest(s,{channel:'trades',data:Array.from({length:2100},(_,i)=>trade(i,now-2200+i))},now);assert.equal(s.trades.BTC.length,2000);assert.equal(s.trades.BTC[0].id,'100');assert.ok(ingest(s,{channel:'trades',data:[trade(100,now)]},now));assert.equal(s.trades.BTC.at(-1).t,now);});

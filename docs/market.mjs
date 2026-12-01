@@ -26,8 +26,21 @@ export function ingest(s,msg,now=Date.now()){
       let a=s.candles[c.s]||[];const row={t:Number(c.t),o:Number(c.o),h:Number(c.h),l:Number(c.l),c:Number(c.c),v:Number(c.v)};a=a.filter(x=>x.t!==row.t);a.push(row);a.sort((a,b)=>a.t-b.t);s.candles[c.s]=a.slice(-180);changed=true;}return changed;
   }
   if(msg.channel==='trades' && Array.isArray(d)){
-    let changed=false;for(const t of d){if(!COINS.includes(t?.coin)||!['B','A'].includes(t.side)||!positive(t.px)||!positive(t.sz)||!Number.isFinite(Number(t.px)*Number(t.sz))||!validTime(Number(t.time),now)||!Number.isSafeInteger(t.tid)||t.tid<0)continue;
-      const a=s.trades[t.coin]||[], id=String(t.tid),time=Number(t.time);const prior=a.find(x=>x.id===id&&x.t===time);if(prior){if(prior.px!==Number(t.px)||prior.sz!==Number(t.sz)||prior.side!==t.side){s.tradeFaults[t.coin]='Conflicting trade identity';changed=true;}continue;}const next=[...a,{id,t:time,side:t.side,px:Number(t.px),sz:Number(t.sz),received:now}].sort((a,b)=>a.t-b.t);s.trades[t.coin]=next.slice(-2000);changed=true;}return changed;
+    let changed=false;
+    const batches=new Map();
+    for(const t of d){
+      if(!COINS.includes(t?.coin)||!['B','A'].includes(t.side)||!positive(t.px)||!positive(t.sz)||!Number.isFinite(Number(t.px)*Number(t.sz))||!validTime(Number(t.time),now)||!Number.isSafeInteger(t.tid)||t.tid<0)continue;
+      let batch=batches.get(t.coin);
+      if(!batch){const old=s.trades[t.coin]||[];batch={old,byId:new Map(old.map(x=>[x.t+':'+x.id,x])),added:[]};batches.set(t.coin,batch);}
+      const id=String(t.tid),time=Number(t.time),key=time+':'+id,prior=batch.byId.get(key);
+      if(prior){if(prior.px!==Number(t.px)||prior.sz!==Number(t.sz)||prior.side!==t.side){s.tradeFaults[t.coin]='Conflicting trade identity';changed=true;}continue;}
+      const row={id,t:time,side:t.side,px:Number(t.px),sz:Number(t.sz),received:now};
+      batch.byId.set(key,row);batch.added.push(row);changed=true;
+    }
+    for(const [coin,b] of batches){if(!b.added.length)continue;
+      s.trades[coin]=[...b.old,...b.added].sort((a,b)=>a.t-b.t).slice(-2000);
+    }
+    return changed;
   }return false;
 }
 export const isFresh=(at,now=Date.now())=>Number.isFinite(at)&&at>0&&now-at<=FRESH_MS&&at<=now+5000;
