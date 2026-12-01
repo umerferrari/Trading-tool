@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test_host_tape.mjs
+      - run: node --test test_host_tape.mjs test_host_tape_verify.mjs test_shadow_scanner.mjs
       - run: python -m py_compile advanced.py book_replay.py research_cycle.py testnet_probe.py challenger.py execution_lab.py continuous.py testnet_execution.py price_reference_csv.py background_paper.py research_server.py research_bundle.py prospective_quality.py roundtrip_replay.py test_roundtrip_replay.py host_monitor.py prospective_review.py test_host_monitor.py test_prospective_review.py
   external-read-only:
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
@@ -88,9 +88,27 @@ jobs:
           mkdir -p /tmp/host-tape-evidence
           node host_tape.mjs capture /tmp/host-tape-evidence/trades.sqlite3 20 /tmp/host-tape-evidence/replay.json
           node --input-type=module -e 'import fs from "node:fs";const x=JSON.parse(fs.readFileSync("/tmp/host-tape-evidence/replay.json","utf8"));if(!x.replay.accepted||!x.archive.records.some(r=>r.kind==="disconnected"))throw Error("No retained real public trade batches");console.log(JSON.stringify({records:x.archive.retained,accepted:x.replay.accepted,evicted:x.archive.evicted,knownLoss:x.replay.knownLoss,completeExchangeCoverage:false}));'
+      - run: node host_tape_verify.mjs /tmp/host-tape-evidence/trades.sqlite3 /tmp/host-tape-evidence/replay.json /tmp/host-tape-evidence/overlap-and-storage.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: bounded-host-tape-${{ github.run_attempt }}
           path: /tmp/host-tape-evidence/
+          retention-days: 7
+
+  bounded-shadow-scanner:
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node shadow_scanner.mjs 180 /tmp/shadow-scanner-evidence/report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bounded-shadow-scanner-${{ github.run_attempt }}
+          path: /tmp/shadow-scanner-evidence/
           retention-days: 7
