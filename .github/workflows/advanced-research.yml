@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test_host_tape.mjs test_host_tape_verify.mjs
+      - run: node --test test_host_tape.mjs test_host_tape_verify.mjs test_shadow_scanner.mjs
       - run: python -m py_compile advanced.py book_replay.py research_cycle.py testnet_probe.py challenger.py execution_lab.py continuous.py testnet_execution.py price_reference_csv.py background_paper.py research_server.py research_bundle.py prospective_quality.py roundtrip_replay.py test_roundtrip_replay.py host_monitor.py prospective_review.py test_host_monitor.py test_prospective_review.py
   external-read-only:
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
@@ -94,4 +94,21 @@ jobs:
         with:
           name: bounded-host-tape-${{ github.run_attempt }}
           path: /tmp/host-tape-evidence/
+          retention-days: 7
+
+  bounded-shadow-scanner:
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node shadow_scanner.mjs 180 /tmp/shadow-scanner-evidence/report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bounded-shadow-scanner-${{ github.run_attempt }}
+          path: /tmp/shadow-scanner-evidence/
           retention-days: 7

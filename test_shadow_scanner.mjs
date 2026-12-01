@@ -1,0 +1,8 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {createObserver} from './shadow_scanner.mjs';import {COINS,createMarket} from './docs/market.mjs';
+const T=1800000000000;
+function feed(t=T,flat=false){
+ const s=createMarket();for(const c of COINS){const short=c==='ETH',trend=flat?0:c==='BTC'?.2:short?-.2:0;s.mids[c]={at:t,price:100};s.books[c]={at:t,bid:99.95,ask:100.05,bids:[{px:99.95,sz:short?10:100}],asks:[{px:100.05,sz:short?100:10}]};s.candles[c]=Array.from({length:6},(_,i)=>({t:T-(6-i)*60000,c:100+trend*(i-5)}));}return s;
+}
+test('actual scanner policy records opposing directions once per frozen candle',()=>{const s=feed(),o=createObserver({started:T,policies:['baseline-both']});o.tick(s,T,true);o.tick(s,T+1,true);const r=o.report(s,T+1,true);assert.equal(r.observation_count,2);assert.deepEqual(r.observations.map(x=>x.direction),['long','short']);assert.equal(r.portfolios['baseline-both'].positions.length,2);assert.equal(r.no_exchange_orders,true);assert.equal(r.automatic_promotion,false);});
+test('flat actual input does not force observations or entries',()=>{const s=feed(T,true),o=createObserver({started:T,policies:['baseline-both']});o.tick(s,T,true);const r=o.report(s,T,true);assert.equal(r.observation_count,0);assert.equal(r.portfolios['baseline-both'].positions.length,0);});
+test('disconnect pauses and reconnection never auto-enables; clock errors fail closed',()=>{const s=feed(),o=createObserver({started:T,policies:['baseline-both']});o.tick(s,T,true);o.tick(s,T+1,false);o.tick(s,T+2,true);const r=o.report(s,T+2,true);assert.equal(r.portfolios['baseline-both'].enabled,false);assert.equal(r.disconnected_after_enable,true);assert.throws(()=>o.tick(s,T+2,true),/Nonmonotonic/);});
