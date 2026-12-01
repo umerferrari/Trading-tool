@@ -88,11 +88,13 @@ def main():
 
             page.route_web_socket('wss://api.hyperliquid.xyz/ws', route)
             page.route('https://api.hyperliquid.xyz/info', lambda r: r.fulfill(status=503, headers={'access-control-allow-origin':'*'}, body='unavailable fixture'))
+            page.route('https://api.hyperliquid.xyz/info', lambda r: r.fulfill(json={'universe':[{'name':c,'szDecimals':3} for c in COINS]}, headers={'access-control-allow-origin':'*'}) if r.request.post_data_json.get('type')=='meta' else r.fulfill(status=503, headers={'access-control-allow-origin':'*'}, body='unavailable fixture'))
             page.goto('http://127.0.0.1:8871/')
             wait_dom(page, "document.querySelector('#status').textContent.includes('LIVE MIDS / BOOK LIVE')")
             wait_dom(page, "[...document.querySelectorAll('#quality tr')].filter(r=>r.textContent.includes('READY')).length===5")
             wait_dom(page, "document.querySelector('#q-mark').textContent==='100.25' && document.querySelector('#q-last').textContent==='100'")
             assert page.locator('#price').inner_text()=='100'
+            wait_dom(page, "document.querySelector('#precision-status').textContent.includes('Exchange metadata:')")
             assert page.locator('#watchlist tr').count()==5
             if os.environ.get('REQUIRE_PRO_CHART') == '1':
                 wait_dom(page, "document.querySelector('#chart-engine').value==='professional' && document.querySelector('#pro-chart canvas')!==null")
@@ -102,6 +104,16 @@ def main():
                 assert page.locator('#candle').is_visible()
             if evidence:
                 page.screenshot(path=str(evidence/'overview-desktop.png'), full_page=True)
+            page.locator('#overview-settings summary').click()
+            page.locator('#pref-watchlist-panel').uncheck()
+            assert page.locator('#watchlist-panel').is_hidden()
+            page.locator('[data-workspace=markets]').click()
+            assert page.locator('#watchlist-panel').is_visible()
+            page.locator('[data-workspace=overview]').click()
+            assert page.locator('#watchlist-panel').is_hidden()
+            page.locator('#pref-watchlist-panel').check()
+            assert page.locator('#watchlist-panel').is_visible()
+            page.locator('#overview-settings summary').click()
             page.locator('#watchlist button[data-coin=ETH]').click()
             assert page.locator('#coin').input_value()=='ETH'
             page.locator('#watchlist button[data-coin=BTC]').click()
