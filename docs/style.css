@@ -54,3 +54,5 @@ main{align-items:start}.chart-attribution{display:block;margin:10px 0 6px}a{colo
 
 /* Measurable card contrast, relative control text and accessible empty tables. */
 h2,.desk-nav button{font-size:.8125rem}.report-metrics strong,.quote-grid strong{font-size:.9375rem}#paper-summary{font-size:1rem}.paper-table-region>.audit-meta{margin:0;padding:var(--space-2)}.chart-tools label{min-width:0;max-width:100%;flex-wrap:wrap}#paper-positions-state,#paper-exits-state{overflow-wrap:anywhere}footer{overflow-wrap:anywhere}@media(max-width:580px){h1{font-size:1rem}.quote-top strong{font-size:1.875rem}#paper-summary{font-size:var(--type-body)}}
+
+@media(max-width:580px){.desk-nav{grid-template-columns:repeat(auto-fit,minmax(min(100%,7.5rem),1fr))}.desk-nav button{overflow-wrap:normal;word-break:normal}.chart-tools button{white-space:normal;max-width:100%;overflow-wrap:anywhere}}

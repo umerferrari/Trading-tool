@@ -63,3 +63,12 @@ class RoundtripTests(unittest.TestCase):
         r=roundtrip(e,cap(*rows),exit_policy='observed-thresholds')
         self.assertEqual(r['exit_reason'],'fixed horizon');self.assertIsNone(r['trigger_snapshot_ts']);self.assertLess(r['net_pnl_usd'],0)
         with self.assertRaises(ValueError):roundtrip({**e,'stop':110},cap(*rows),exit_policy='observed-thresholds')
+
+    def test_fixed_horizon_rejects_stale_source_at_both_legs(self):
+        for rows in [(row(T+100,99,101,event_time=T-2001),row(END+100,110,111)),(row(T+100,99,101),row(END+100,110,111,event_time=END-2001))]:
+            r=roundtrip(event(),cap(*rows));self.assertIn('stale source',r['status']);self.assertIsNone(r['net_pnl_usd'])
+    def test_funding_exclusion_explicit_at_hour_boundary(self):
+        start=T//3600000*3600000+59*60000;end=(start//60000+1)*60000+300000
+        r=roundtrip({**event(),'firstSeen':start},cap(row(start+100,99,101),row(end+100,110,111)))
+        self.assertTrue(r['funding_excluded']);self.assertTrue(r['funding_boundary_crossed'])
+        self.assertEqual(r['net_pnl_usd'],r['net_pnl_excluding_funding_usd'])

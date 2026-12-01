@@ -42,7 +42,15 @@ def chart_overlay_acceptance(browser,fixture,wait_dom,evidence):
         page.set_viewport_size({'width':390,'height':844})
         page.locator('#chart-engine').select_option('professional')
         wait_dom(page,"document.querySelector('#chart-profile').textContent.includes('Active professional lines 3')")
+        for _ in range(3):page.locator('#chart-in').click()
+        wait_dom(page,"document.querySelector('#pro-chart-offscreen').textContent.includes('Target below visible price range')")
         if evidence:page.locator('#chart-panel').screenshot(path=str(evidence/'committed-short-mobile-professional.png'))
+        page.locator('[data-workspace=paper]').click()
+        position_region=page.get_by_role('region',name='Simulated positions')
+        assert position_region.get_by_role('table').get_by_role('row').count()==3
+        assert position_region.get_by_role('columnheader',name='MARKET').count()==1
+        assert 'BTC LONG' in position_region.aria_snapshot() and 'ETH SHORT' in position_region.aria_snapshot()
+        page.locator('[data-workspace=overview]').click()
         page.locator('#coin').select_option('SOL')
         wait_dom(page,"document.querySelector('#chart-levels').textContent==='No paper levels for selected market' && document.querySelector('#chart-profile').textContent.includes('Active professional lines 0')")
         page.locator('#coin').select_option('ETH')
