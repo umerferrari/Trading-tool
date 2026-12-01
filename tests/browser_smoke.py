@@ -97,6 +97,17 @@ def main():
             assert page.locator('#price').inner_text()=='100'
             wait_dom(page, "document.querySelector('#precision-status').textContent.includes('Exchange metadata:')")
             assert page.locator('#watchlist tr').count()==5
+            # Previous page run with a pending observation, still inside the fixture's retained history.
+            await_seed = """async () => {
+              const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('ferrari-opportunity-archive',1);r.onupgradeneeded=()=>r.result.createObjectStore('runs',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+              const firstSeen=Math.floor(Date.now()/60000)*60000-8*60000+1;
+              await new Promise((resolve,reject)=>{const tx=db.transaction('runs','readwrite');tx.objectStore('runs').put({id:'qa-prior-run',updated:firstSeen,events:[{id:'qa-prior-observation',event:'DETECTED',coin:'BTC',firstSeen,entry:100}],outcomes:[]});tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);tx.onerror=()=>reject(tx.error);});
+              db.close();
+            }"""
+            page.evaluate(await_seed)
+            page.reload()
+            wait_dom(page, "document.querySelector('#status').textContent.includes('LIVE MIDS / BOOK LIVE')")
+            wait_dom(page, "document.querySelector('#journal-history').textContent.includes('1 observed')",timeout=30000)
             if os.environ.get('REQUIRE_PRO_CHART') == '1':
                 wait_dom(page, "document.querySelector('#chart-engine').value==='professional' && document.querySelector('#pro-chart canvas')!==null")
                 page.locator('#chart-period').select_option('5')
@@ -136,6 +147,8 @@ def main():
             assert journal_dl.value.suggested_filename=='ferrari-opportunity-journal.json'
             exported=json.loads(Path(journal_dl.value.path()).read_text())
             assert isinstance(exported['runs'],list) and 'outcomes' in exported['runs'][0]
+            recovered=next(x for x in exported['runs'] if x['id']=='qa-prior-run')
+            assert recovered['outcomes'][0]['status']=='OBSERVED' and recovered['outcomes'][0]['close']>100
             wait_dom(page, "!document.querySelector('#journal-storage').textContent.includes('Opening')")
             page.locator('#session-journal summary').click()
 
