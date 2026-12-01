@@ -8,17 +8,17 @@ Official references: [Hyperliquid subscriptions](https://hyperliquid.gitbook.io/
 |---|---|---|
 | MD-01 | Partial | Verified REST/WS overlap comparison now includes trade size and side in addition to price; authorized independent TradingView reference remains outstanding. |
 | MD-02 | Partial | Browser queue-to-quote DOM update timing instrumented, with fixture acceptance. Actual display paint, clock calibration and prolonged live timing acceptance remain. |
-| MD-03 | Partial | Same-block conflicting prices display a range and no single last price; conflicting identity latches a fault. Authoritative within-block ordering remains unknown. |
+| MD-03 | Partial | PR 15 passed regression and browser gates; ambiguous same-block quotes now expose a range with null single value and receipt timestamp. Conflicting identity faults latch. Authoritative within-block ordering remains unavailable. |
 | MD-04 | Implemented | composite trade dedupe key; fixture regression |
 | MD-05 | Implemented | 120 closed candles per market REST initialization; deployed E2E confirmed 5/5 history sources. No guarantee of complete future windows. |
 | MD-06 | Implemented | preserve candle history on reconnect and merge backfill, clear live quotes |
 | MD-07 | Implemented | entire malformed book rejected; fixture regression |
 | MD-08 | Partial | bounded retained tape increased to 2,000; still not a complete flow archive |
-| MD-09 | Partial | Bounded post-subscription event-to-receipt median rolling p95 measurements 385, 623 and 589 ms; separate browser queue-to-DOM diagnostic implemented. Not exchange-to-screen latency. |
+| MD-09 | Partial | Bounded post-subscription event-to-receipt median rolling p95 measurements 385, 623, 589 and 308 ms. Separate browser queue-to-DOM diagnostic; not exchange-to-screen latency. |
 | MD-10 | Implemented | Metadata validates exact market szDecimals and displays permitted perpetual order-price precision. Actual mark/mid observations are not rounded into order ticks. Unit and remote browser fixture tests passed. |
 | UX-01 | Implemented | seven distinct workspaces with hidden inactive sections |
 | UX-02 | Implemented | workspace switches replace anchor scroll |
-| UX-03 | Partial | Overview hierarchy revised; 21 fixture screenshot combinations reviewed. Dense tables and mobile scrolling remain. |
+| UX-03 | Partial | Overview hierarchy revised; fixture screenshots captured and automated scans passed. Independent manual visual review and dense-table/mobile usability remain. |
 | UX-04 | Partial | partitioned diagnostics; usability research pending |
 | UX-05 | Partial | Keyboard skip navigation, reduced-motion styles, focusable table regions and automated accessibility checks passed; manual screen-reader and accessibility acceptance remain. |
 | UX-06 | Partial | Quote age, exchange versus receipt time, disconnect and integrity-fault messaging verified; other loading and error states still require review. |
@@ -47,7 +47,7 @@ Official references: [Hyperliquid subscriptions](https://hyperliquid.gitbook.io/
 | TR-07 | Implemented | Adaptive paper policy scales closed-minute volatility, bounded risk threshold and 2x target; frozen per-position parameters and malformed checkpoint rejection tested. No claim of profitability or guaranteed exit price. |
 | TR-08 | Implemented | Optional adaptive paper mode requires aligned complete closed 5m and 15m trends. Missing history blocks setup; directional context and eligibility tests passed. No validated edge. |
 | TR-09 | Open | independently established strategy edge; no such claim |
-| TR-10 | Partial | Actual evaluated scanner/portfolio gates, observed values and thresholds exposed in candidate UI. New tests pending; no causal ML explanation claim. |
+| TR-10 | Partial | PR 15 verified actual evaluated heuristic market and portfolio gates, observed values, thresholds and first blocker in browser and unit tests. Model-specific explanation remains outstanding; no causal explanation claim. |
 | PF-01 | Implemented | incremental table cells in ui.mjs and paper-view.mjs |
 | PF-02 | Partial | Unchanged diagnostic canvas drawing skipped and hidden panels not drawn. Regression and browser suite passed; sustained performance evidence remains. |
 | PF-03 | Implemented | Paper tick and analytics are separated; bounded Web Worker request queue and fallback; local regression tests pass. |
@@ -66,11 +66,11 @@ Official references: [Hyperliquid subscriptions](https://hyperliquid.gitbook.io/
 | BE-08 | Open | authorized actual testnet execution |
 | BE-09 | Partial | Local worker heartbeat age and unavailable-state health CLI, tests pass; no hosted monitor or uptime measurements. |
 | BE-10 | Implemented | Stopped-worker checksum bundle and frozen model/ledger identity restore tested with real fitted XGBoost/LightGBM fixture models and prospective continuity. Actual hosted disaster recovery remains untested (BE-01). |
-| QA-01 | Implemented | Exact production revision c7e8375a15e254f8f4db55cfa7768f3d223e93d1 verified with real public browser. Candidate PR 14 merged afterward; new revision requires its own exact acceptance. |
+| QA-01 | Implemented | PR 15 actual public browser and exact deployed production revision 9b8c9384d11fb6d367de5030c5a51fd1b89a3e5f passed; subsequent revision requires own acceptance. |
 | QA-02 | Partial | Exchange overlap comparison and actual public browser passed; independent TradingView reference not available. |
-| QA-03 | Partial | 21 fixture screenshots reviewed and archived; no maintained screenshot regression baseline. |
-| QA-04 | Partial | 21 automated axe scans reported zero violations and no page overflow; 24 incomplete checks require manual review. |
-| QA-05 | Partial | Latest bounded live soak 60/60 healthy, zero recorded long tasks and page errors; not sustained uptime. |
+| QA-03 | Partial | Fixture screenshots captured and archived; no maintained approved visual regression baseline or confirmed manual visual acceptance. |
+| QA-04 | Partial | Automated axe gate reported zero serious/critical findings and no document overflow; manual keyboard, screen-reader and accessibility acceptance remain. |
+| QA-05 | Partial | PR 15 bounded live soak: 60/60 healthy samples, no recorded page errors or long tasks; prolonged stability and uptime acceptance remain. |
 | QA-06 | Implemented | Predeployment fixture and axe gate passed; prior release actually deployed and tested. |
 | QA-07 | Implemented | Release stamp and exact expected commit verified on live run 46499781091; newer revision requires its own acceptance. |
 | QA-08 | Partial | Browser fixture screenshot and performance evidence collected; sustained device/live profiling still required. |
@@ -148,3 +148,9 @@ Scope: integrity failure handling, worker-based analytics, five-market historica
 - [Actual public E2E](https://github.com/umerferrari/Trading-tool/actions/runs/46624200302/job/142561504457) targeted the preceding production revision; 60/60 healthy samples, median rolling p95 post-subscription event-to-receipt 589ms, zero recorded long tasks and page errors. Not the newly merged candidate's deployment evidence. Every main revision now triggers the gated Pages workflow.
 - [Continuous ML smoke](https://github.com/umerferrari/Trading-tool/actions/runs/46624200302/job/142561503758): one resolved target, one current pending, zero missing/expired windows, generation-lag p95 42828ms. Bounded test only. [Backend process smoke](https://github.com/umerferrari/Trading-tool/actions/runs/46624200302/job/142561503980): ticks 2 to 4 after browser closure, paused restart, read-only status. Real-market candidate research gates failed. No model promotion or actual orders.
 - Source-level register: 32 implemented, 31 partial, 5 open (68). PF-05 implementation gate satisfied; large-ledger performance still tracked. Candidate decision-evidence and ambiguous last quote changes staged for separate CI; no claim of their acceptance yet. No paid hosting or independent security review provisioned; authorized independent reference data, persistent host, sustained prospective validation and signed testnet lifecycle remain required.
+
+## Decision evidence release handover — December 1, 2026
+
+- [PR 15](https://github.com/umerferrari/Trading-tool/pull/15) merged as `b0491649feac60e8c8c816b2e76562059888dff0` after all four workflows succeeded. [Offline/browser](https://github.com/umerferrari/Trading-tool/actions/runs/46627155180), [advanced research](https://github.com/umerferrari/Trading-tool/actions/runs/46627155116), [security](https://github.com/umerferrari/Trading-tool/actions/runs/46627155712), [live acceptance](https://github.com/umerferrari/Trading-tool/actions/runs/46627155141). 121 JavaScript + 103 distinct Python = 224 passing regression cases. Automated serious/critical accessibility and document overflow findings zero. Screenshot capture is not manual visual acceptance.
+- [Actual public acceptance](https://github.com/umerferrari/Trading-tool/actions/runs/46627155141/job/142571805321) verified the preceding deployed revision, 60/60 healthy samples and 308ms median rolling p95 post-subscription event-to-receipt latency, no recorded long tasks/page errors. [Continuous ML smoke](https://github.com/umerferrari/Trading-tool/actions/runs/46627155141/job/142571805606) passed with one resolved outcome, one current pending, zero missed/expired windows; generation lag p95 32317ms. [Background worker smoke](https://github.com/umerferrari/Trading-tool/actions/runs/46627155141/job/142571805759) passed: ticks 1 to 3 after browser closure, paused restart, stop unavailable. Actual candidate research gates still false. No sustained uptime, independently validated edge, or real orders claimed.
+- Audit baseline 32 implemented, 31 partial, 5 open. Verified PR 15 closes specific subgates of MD-03/TR-10, not authoritative exchange ordering or ML explanation. Exact post-merge acceptance of `b0491649feac60e8c8c816b2e76562059888dff0` requested by this QA-only PR. Remaining external requirements unchanged: independent TradingView reference, authorized host, sustained prospective results, independent security reviewer and authorized testnet lifecycle. No new spending or real orders.
