@@ -121,11 +121,12 @@ class Worker:
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--root',type=Path,default=Path('data/continuous'));p.add_argument('--coin',choices=COINS,default='BTC');p.add_argument('--interval',choices=INTERVALS,default='5m');p.add_argument('--once',action='store_true');p.add_argument('--poll-seconds',type=int,default=30);a=p.parse_args()
     if not 10<=a.poll_seconds<=300:p.error('Poll seconds must be 10..300')
-    os.umask(0o077);w=Worker(a.root,a.coin,a.interval)
+    os.umask(0o077);a.root.mkdir(parents=True,exist_ok=True)
     # Linux single-writer lock prevents concurrent service instances.
     import fcntl
     with (a.root/'worker.lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        w=Worker(a.root,a.coin,a.interval)
         while True:
             result=w.attempt();print(json.dumps(result,allow_nan=False),flush=True)
             if a.once: return 0 if result['status']!='unavailable' else 1
