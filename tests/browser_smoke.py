@@ -106,6 +106,9 @@ def main():
             page.locator('#price-type').select_option('last')
             assert 'No paper levels' in page.locator('#chart-levels').inner_text()
             assert page.locator('a.skip-link').get_attribute('href')=='#desk-main'
+            page.locator('a.skip-link').focus()
+            page.keyboard.press('Enter')
+            assert page.evaluate("document.activeElement.id==='desk-main'")
             wait_dom(page, "document.querySelector('#precision-status').textContent.includes('Exchange metadata:')")
             assert page.locator('#watchlist tr').count()==5
             page.locator('#decision-evidence summary').click()
@@ -214,12 +217,52 @@ def main():
             wait_dom(page, "document.querySelector('#model-status').textContent.includes('Invalid report')")
             page.locator('#model-clear').click()
             assert page.locator('#model-status').inner_text() == 'No report loaded'
+            assert page.locator('#model-status').get_attribute('data-state')=='empty'
             page.locator('#continuous-refresh').click()
             wait_dom(page, "document.querySelector('#continuous-status').textContent.includes('UNAVAILABLE')")
             page.locator('#inference-file').set_input_files({'name':'invalid.json','mimeType':'application/json','buffer':b'{}'})
             wait_dom(page, "document.querySelector('#inference-status').textContent.includes('Invalid')")
             page.locator('#inference-clear').click()
             assert page.locator('#inference-status').inner_text()=='No snapshot loaded'
+            assert page.locator('#inference-status').get_attribute('data-state')=='empty'
+            # Populated research fixtures, explicitly not real model acceptance.
+            base_score={'brier':.25,'ece':.1,'log_loss':.7,'n':50}
+            report={'status':'candidate only / no automatic promotion','models':['XGBoost','LightGBM'],'provenance':'synthetic fixture','data_sha256':'a'*64,'split':{'train':[20,139,120],'calibration':[141,180,40],'validation':[182,220,39],'holdout':[222,271,50]},'scores':{'raw':base_score,'base_rate':base_score,'calibrated':{**base_score,'brier':.2}},'holdout':{'trades':30,'net_fixed_notional':.02,'max_drawdown':.01},'threshold':.6,'cost_bps':12,'model_disagreement_mean':.1,'research_gates':{'positive_net':True,'beats_base_brier':True,'minimum_holdout_trades':True,'drawdown_under_5pct':True},'gates_passed':True}
+            page.locator('#model-file').set_input_files({'name':'fixture.json','mimeType':'application/json','buffer':json.dumps(report).encode()})
+            wait_dom(page, "document.querySelector('#model-status').dataset.state==='ready'")
+            closed=int(time.time()*1000)//300000*300000
+            snapshot={'market':'BTC','interval':'5m','closed_at_ms':closed,'target_close_ms':closed+300000,'generated_at_ms':closed,'probability_up':.6,'raw_xgboost':.7,'raw_lightgbm':.5,'disagreement':.2,'research_gates_passed':False,'data_sha256':'a'*64}
+            page.locator('#inference-file').set_input_files({'name':'fixture-inference.json','mimeType':'application/json','buffer':json.dumps(snapshot).encode()})
+            wait_dom(page, "document.querySelector('#inference-status').dataset.state==='ready'")
+            page.route('**/public-research-BTC.json',lambda r:r.fulfill(json={'schema':1,'status':'historical candidate only','market':'BTC','interval':'5m','as_of_ms':closed,'collected_at_ms':closed,'report':{**report,'provenance':f'Hyperliquid public closed candles BTC 5m 0..{closed}'}}))
+            page.locator('#public-coin').select_option('BTC')
+            wait_dom(page, "document.querySelector('#public-status').dataset.state==='ready'")
+            if evidence:
+                for width,height in [(1440,1000),(768,1024),(390,844)]:
+                    page.set_viewport_size({'width':width,'height':height})
+                    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+                    page.screenshot(path=str(evidence/f'research-populated-{width}.png'),full_page=True)
+                page.set_viewport_size({'width':1440,'height':1000})
+            page.locator('#model-clear').click()
+            page.locator('#inference-clear').click()
+            page.locator('[data-workspace=health]').click()
+            page.locator('#reference-panel summary').click()
+            start=int(time.time()*1000)//60000*60000-120000
+            def ref_route(route):
+                req=route.request.post_data_json
+                if req.get('type')=='candleSnapshot' and req.get('req',{}).get('startTime')==start:
+                    route.fulfill(json=[{'s':'BTC','i':'1m','t':start+i*60000,'T':start+(i+1)*60000-1,'c':'100'} for i in range(2)],headers={'access-control-allow-origin':'*'})
+                else:route.fallback()
+            page.route('https://api.hyperliquid.xyz/info',ref_route)
+            csv=f'time,close\n{start},100.00\n{start+60000},101\n'
+            page.locator('#reference-file').set_input_files({'name':'reference.csv','mimeType':'text/csv','buffer':csv.encode()})
+            assert page.locator('#reference-compare').is_disabled()
+            page.locator('#reference-confirm').check()
+            page.locator('#reference-compare').click()
+            wait_dom(page, "document.querySelector('#reference-status').textContent.includes('Compared 2 · exact 1 · different 1')")
+            with page.expect_download() as ref_dl:page.locator('#reference-export').click()
+            ref_result=json.loads(Path(ref_dl.value.path()).read_text())
+            assert ref_result['exact_matches']==1 and ref_result['different']==1
             page.locator('[data-workspace=paper]').click()
             wait_dom(page, "localStorage.getItem('ferrari-quant-paper-v1-indexeddb')==='1'")
             assert 'legacy migration fixture' in page.locator('#paper-events').inner_text()
@@ -255,6 +298,12 @@ def main():
             assert 'ETH' in page.locator('#snapshot').inner_text()
             page.set_viewport_size({'width': 390, 'height': 844})
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            assert page.get_by_role('table',name='Paper setup candidates').get_by_role('row').count()==6
+            page.set_viewport_size({'width':320,'height':844})
+            page.evaluate("document.documentElement.style.fontSize='125%'")
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+            page.evaluate("document.documentElement.style.fontSize=''")
+            page.set_viewport_size({'width':390,'height':844})
             assert page.evaluate("[...document.querySelectorAll('[data-workspace]')].every(b=>{const r=b.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.width>0&&r.height>=44})")
             assert not page.locator('#feed-diagnostics').evaluate('(d)=>d.open')
             page.locator('#feed-diagnostics summary').click()
