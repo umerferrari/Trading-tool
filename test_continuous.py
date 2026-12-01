@@ -22,6 +22,20 @@ class LedgerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             a=Ledger(Path(d)/'l','BTC','1m');a.record(STEP,STEP,MID,100,.7,.5,.6,12);a.resolve([(3*STEP,102)]);self.assertEqual(a.summary(MID)['unresolved'],1)
             with self.assertRaises(ValueError):a.resolve([(STEP,99),(2*STEP,101)])
+    def test_coverage_counts_current_pending_and_expired_separately(self):
+        with tempfile.TemporaryDirectory() as d:
+            a=Ledger(Path(d)/'l','BTC','1m')
+            a.record(STEP,STEP+1,MID,100,.7,.5,.6,12)
+            a.record(2*STEP,2*STEP+1,MID,101,.7,.5,.6,12)
+            a.resolve([(STEP,100),(2*STEP,101)])
+            r=a.summary(MID,2*STEP+2)
+            self.assertTrue(r['review_gates']['no_expired_unresolved_targets'])
+            self.assertTrue(r['review_gates']['complete_matured_coverage'])
+            self.assertEqual(r['quality']['current_pending'],1)
+            r=a.summary(MID,4*STEP)
+            self.assertFalse(r['review_gates']['no_expired_unresolved_targets'])
+            self.assertEqual(r['quality']['missing_prediction_windows'],1)
+            self.assertFalse(r['automatic_promotion'])
     def test_market_binding(self):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)/'l';Ledger(p,'BTC','1m')

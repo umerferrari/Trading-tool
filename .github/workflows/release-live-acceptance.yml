@@ -1,7 +1,6 @@
 name: release-live-acceptance
 on:
   pull_request:
-    paths: ['.github/workflows/release-live-acceptance.yml', 'tests/continuous_live_acceptance.py', 'price_reference_csv.py', 'AUDIT-REMEDIATION.md', 'tests/live_soak.py', 'tests/background_live_acceptance.py', 'background_paper.py', 'research_server.py']
   workflow_dispatch:
     inputs:
       expected_commit:
@@ -14,19 +13,22 @@ jobs:
   live-acceptance:
     runs-on: ubuntu-24.04
     timeout-minutes: 16
-    env:
-      EXPECTED_COMMIT: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || inputs.expected_commit }}
     steps:
+      # PR jobs check the actual current production base, never candidate tests against an older deployed page.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.base_ref || inputs.expected_commit }}
+      - name: Bind acceptance to checked-out production revision
+        run: echo "EXPECTED_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Verify deployed revision and exchange endpoints
         run: |
           set -euo pipefail
-          for attempt in 1 2 3 4 5 6; do
+          for attempt in $(seq 1 12); do
             if python verify_live.py --website --expected-commit "$EXPECTED_COMMIT"; then exit 0; fi
-            if [ "$attempt" -lt 6 ]; then sleep 20; fi
+            if [ "$attempt" -lt 12 ]; then sleep 20; fi
           done
           exit 1
       - run: python -m pip install playwright==1.57.0

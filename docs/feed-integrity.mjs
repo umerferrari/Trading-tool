@@ -19,7 +19,13 @@ export function mergeHistory(s,coin,rows,start,end,now=Date.now()){
 }
 export function reconcileTrades(stream,rest,coin,now=Date.now()){
  if(!COINS.includes(coin)||!Array.isArray(rest)||rest.length>5000)return {status:'UNAVAILABLE',matches:0};
- const map=new Map();for(const x of rest){if(x?.coin!==coin||!Number.isSafeInteger(x.tid)||!Number.isSafeInteger(x.time)||x.time>now+5000||!Number.isFinite(Number(x.px))||Number(x.px)<=0)continue;const k=`${x.time}:${x.tid}`;if(map.has(k)&&map.get(k)!==Number(x.px))return {status:'MISMATCH',matches:0};map.set(k,Number(x.px));}
- let matches=0;for(const x of stream||[]){const k=`${x.t}:${x.id}`;if(map.has(k)){if(map.get(k)!==x.px)return {status:'MISMATCH',matches};matches++;}}
+ const map=new Map(), same=(a,b)=>a.px===b.px&&a.sz===b.sz&&a.side===b.side;
+ for(const x of rest){
+  if(x?.coin!==coin||!Number.isSafeInteger(x.tid)||x.tid<0||!Number.isSafeInteger(x.time)||x.time<=0||x.time>now+5000||!Number.isFinite(Number(x.px))||Number(x.px)<=0||!Number.isFinite(Number(x.sz))||Number(x.sz)<=0||!['A','B'].includes(x.side))return {status:'UNAVAILABLE',matches:0};
+  const k=`${x.time}:${x.tid}`,value={px:Number(x.px),sz:Number(x.sz),side:x.side};
+  if(map.has(k)&&!same(map.get(k),value))return {status:'MISMATCH',matches:0};
+  map.set(k,value);
+ }
+ let matches=0;for(const x of stream||[]){const k=`${x.t}:${x.id}`;if(map.has(k)){if(!same(map.get(k),x))return {status:'MISMATCH',matches};matches++;}}
  return {status:matches?'OVERLAP MATCH':'NO OVERLAP',matches};
 }

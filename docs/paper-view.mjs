@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 import {newPaper,controlPaper,paperTick,paperSnapshot,eligibility,setPaperPolicy} from './paper.mjs';
+import {draftPaper,samePaper} from './paper-draft.mjs';
+import {positionOverlay} from './position-overlay.mjs';
 import {KEY,encodeCheckpoint} from './paper-storage.mjs';
 import {openPaperDb,recoverCheckpoint,writeRaw} from './paper-db.mjs';
 const $=id=>document.getElementById(id);let paper=newPaper(),latest=null,ready=false,failed=false,busy=false,lastSaved='',state=null,connected=false,now=Date.now(),db=null;
@@ -12,8 +14,8 @@ async function transaction(fn){
  if(!ready||failed||busy)return false;
  busy=true;
  try{
-  const next=fn(structuredClone(paper));const raw=JSON.stringify({version:1,paper:next});
-  if(raw!==lastSaved){controls();await writeRaw(db,encodeCheckpoint(next));lastSaved=raw;}
+  const next=fn(draftPaper(paper));
+  if(!samePaper(paper,next)){const raw=encodeCheckpoint(next);if(raw!==lastSaved){controls();await writeRaw(db,raw);lastSaved=raw;}}
   paper=next;return true;
  }catch{fail('STORAGE ERROR · simulation stopped; last committed checkpoint retained');return false;}
  finally{busy=false;display();}
@@ -22,6 +24,7 @@ $('paper-policy').onchange=()=>{const value=$('paper-policy').value;void transac
 for(const action of ['start','pause','halt'])$('paper-'+action).onclick=()=>{void transaction(p=>{controlPaper(p,action);return p;});};
 $('paper-reset').onclick=()=>{if(!ready||failed||busy||Object.keys(paper.positions).length||!confirm('Start a new $10,000 virtual portfolio? This replaces the saved paper history. Export first if needed.'))return;void transaction(()=>newPaper());};
 export function paperEligibility(s,m,t,c){return eligibility(paper,s,m,t,c,ready&&!failed&&!busy);}
+export function paperLevels(s,m,t,c){return positionOverlay(ready&&!failed?paper.positions[m.coin]:null,paperEligibility(s,m,t,c));}
 export function updatePaper(s,t,c){state=s;now=t;connected=c;if(ready&&!failed&&!busy&&(paper.enabled||Object.keys(paper.positions).length))void transaction(p=>{paperTick(p,s,t,c);return p;});display();}
 $('paper-export').onclick=()=>{if(!latest||!ready||failed||busy)return;const url=URL.createObjectURL(new Blob([JSON.stringify({mode:'browser paper simulation only',...latest},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='ferrari-paper-session.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 controls();

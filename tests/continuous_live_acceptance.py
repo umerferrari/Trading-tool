@@ -52,6 +52,11 @@ def main():
         assert all(c<=g<t for c,t,g,r in rows)
         assert any(t==target and r is not None for c,t,g,r in rows)
         assert latest['validation']['automatic_promotion'] is False
+        quality=latest['validation']['quality']
+        assert quality['resolved']==latest['validation']['resolved']
+        assert quality['expected_matured']==quality['matured_recorded']+quality['missing_prediction_windows']
+        assert quality['matured_recorded']==quality['resolved']+quality['expired_unresolved']
+        assert 0<quality['resolved_coverage']<=1
         server=subprocess.Popen([sys.executable,'research_server.py','--status',str(status),'--port','8766'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         try:
             deadline=time.monotonic()+10
@@ -81,10 +86,12 @@ def main():
                 from live_browser import wait_dom
                 wait_dom(page,"document.querySelector('#continuous-status').textContent.includes('SHADOW RESEARCH')",timeout=20000)
                 assert 'Resolved ' in page.locator('#continuous-detail').inner_text()
+                assert 'Matured coverage ' in page.locator('#continuous-detail').inner_text()
+                assert 'Expired unresolved ' in page.locator('#continuous-detail').inner_text()
                 assert not errors,errors
                 browser.close()
         finally:
             server.terminate()
             server.wait(timeout=10)
-        print(json.dumps({'result':'PASS','market':'BTC','interval':'1m','resolved':latest['validation']['resolved'],'model_id':model,'restart_frozen_model':True,'prospective_timestamps_verified':True,'loopback_host_protection':True,'browser_status_bridge':True,'automatic_promotion':False,'limitations':'Bounded live smoke only; not continuous hosted uptime or strategy validation.'},allow_nan=False))
+        print(json.dumps({'result':'PASS','market':'BTC','interval':'1m','resolved':latest['validation']['resolved'],'model_id':model,'restart_frozen_model':True,'prospective_timestamps_verified':True,'loopback_host_protection':True,'browser_status_bridge':True,'coverage_diagnostics':quality,'automatic_promotion':False,'limitations':'Bounded live smoke only; not continuous hosted uptime or strategy validation.'},allow_nan=False))
 if __name__=='__main__':main()
