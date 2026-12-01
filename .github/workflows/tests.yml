@@ -27,7 +27,7 @@ jobs:
       - run: python -m py_compile verify_live.py test_release.py
   browser-fixture:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -45,6 +45,11 @@ jobs:
           REQUIRE_PRO_CHART: '1'
           QA_EVIDENCE_DIR: qa-evidence
           QA_AXE_PATH: qa-tools/axe.min.js
+      - name: Compare pinned offline visual baseline
+        run: |
+          baseline=$(python -c 'import json; print(json.load(open("tests/visual-baseline.json"))["reference_commit"])')
+          git cat-file -e "$baseline^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$baseline"
+          python tests/visual_regression.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -12,11 +12,11 @@ ROOT = Path(__file__).resolve().parents[1]
 COINS = ('BTC', 'ETH', 'SOL', 'HYPE', 'AVAX')
 
 
-def fixture(ws):
+def fixture(ws, fixed_now=None):
     subs = []
 
     def publish(sub):
-        now = int(time.time() * 1000)
+        now = fixed_now if fixed_now is not None else int(time.time() * 1000)
         minute = now // 60000 * 60000
         kind, coin = sub['type'], sub.get('coin')
         if kind == 'allMids':

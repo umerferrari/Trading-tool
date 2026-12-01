@@ -72,3 +72,9 @@ class RoundtripTests(unittest.TestCase):
         r=roundtrip({**event(),'firstSeen':start},cap(row(start+100,99,101),row(end+100,110,111)))
         self.assertTrue(r['funding_excluded']);self.assertTrue(r['funding_boundary_crossed'])
         self.assertEqual(r['net_pnl_usd'],r['net_pnl_excluding_funding_usd'])
+
+    def test_threshold_intermediate_snapshot_respects_independent_source_age_limit(self):
+        e={**event(),'stop':98,'target':105}
+        rows=[row(T+100,99,101),row(T+500,110,111,event_time=T-1000),row(T+600,111,112)]
+        r=roundtrip(e,cap(*rows),exit_policy='observed-thresholds',max_gap_ms=3000,max_source_age_ms=1000)
+        self.assertIn('UNRESOLVED THRESHOLD ORDER',r['status']);self.assertIsNone(r['net_pnl_usd'])

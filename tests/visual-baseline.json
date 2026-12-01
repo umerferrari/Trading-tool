@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "reference_commit": "4634b55b44860fae1b51221ad73610b387d4f2b1",
+  "fixture_utc_ms": 1767268800000,
+  "viewports": [
+    {
+      "width": 1440,
+      "height": 1000
+    },
+    {
+      "width": 768,
+      "height": 1024
+    },
+    {
+      "width": 390,
+      "height": 844
+    }
+  ],
+  "workspaces": [
+    "overview",
+    "markets",
+    "opportunities",
+    "analytics",
+    "paper",
+    "research",
+    "health"
+  ],
+  "masked_selectors": [
+    "#log"
+  ],
+  "pixel_channel_threshold": 24,
+  "max_changed_fraction": 0.005,
+  "max_mean_channel_difference": 0.75,
+  "review": "Developer-reviewed PR 27 browser evidence 15502801577; independent product-owner approval pending. Update reference commit only with reviewed before/after screenshots."
+}
