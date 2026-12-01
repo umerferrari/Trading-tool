@@ -1,4 +1,4 @@
-import {archiveSummary,openArchive,saveRun,readRuns} from './opportunity-archive.mjs';
+import {recoverOutcomes,recoverRuns,openArchive,saveRun,readRuns} from './opportunity-archive.mjs';
 import {newJournal,observeSetups} from './opportunity-journal.mjs';
 import {initChart} from './chart-view.mjs';
 import {professionalChart} from './pro-chart.mjs';
@@ -37,13 +37,15 @@ function line(g,x,y,X,Y,c){g.strokeStyle=c;g.beginPath();g.moveTo(x,y);g.lineTo(
 function series(id,arrays){const [g,w,h]=canvas(id);const all=arrays.flatMap(x=>x.v);if(all.length<2){empty(g,h);return;}const lo=Math.min(...all),hi=Math.max(...all),r=hi-lo||1;for(let i=1;i<5;i++)line(g,0,h*i/5,w,h*i/5,colors.line);for(const a of arrays)for(let i=1;i<a.v.length;i++)line(g,8+(i-1)*(w-16)/(a.v.length-1),h-8-(a.v[i-1]-lo)/r*(h-16),8+i*(w-16)/(a.v.length-1),h-8-(a.v[i]-lo)/r*(h-16),a.c);}
 const chart=initChart(),proChart=professionalChart(),journal=newJournal();
 const runId=globalThis.crypto?.randomUUID?.()||`${Date.now()}-${Math.random()}`;
-let archiveDb=null, archiveBusy=false, archiveKey='',archiveError=false, savedOutcomes=new Map();
+let archiveDb=null, archiveBusy=false, archiveKey='',archiveError=false, savedOutcomes=new Map(), recoveryBusy=false, recoveryAt=0;
 void openArchive().then(db=>{archiveDb=db;setText('journal-storage','Local archive ready · up to 20 page runs');}).catch(()=>{archiveError=true;setText('journal-storage','Local archive unavailable · export this session');});
 function updateArchive(now){
- const rows=archiveSummary(journal.events,state.candles,now);
- for(const row of rows){if(row.status==='OBSERVED'||!savedOutcomes.has(row.id))savedOutcomes.set(row.id,row);else if(savedOutcomes.get(row.id).status!=='OBSERVED')savedOutcomes.set(row.id,row);}
- // Keep outcomes bounded to currently retained detected events.
- const ids=new Set(rows.map(x=>x.id));for(const id of savedOutcomes.keys())if(!ids.has(id))savedOutcomes.delete(id);
+ const rows=recoverOutcomes({events:journal.events,outcomes:[...savedOutcomes.values()]},state.candles,now);
+ savedOutcomes=new Map(rows.map(x=>[x.id,x]));
+ if(archiveDb&&!archiveError&&!recoveryBusy&&now-recoveryAt>=15000&&connected){
+  recoveryBusy=true;recoveryAt=now;
+  void recoverRuns(archiveDb,state.candles,now,runId).then(x=>setText('journal-history',`Prior sessions: ${x.runs} · ${x.observed} observed · ${x.pending} pending · ${x.unresolved} unresolved`)).catch(()=>setText('journal-history','Prior session recovery unavailable')).finally(()=>{recoveryBusy=false;});
+ }
  const outcomes=[...savedOutcomes.values()],observed=outcomes.filter(x=>x.status==='OBSERVED').length;
  setText('journal-outcomes',`${observed} observed · ${outcomes.filter(x=>x.status==='PENDING').length} pending · ${outcomes.filter(x=>x.status==='UNRESOLVED').length} unresolved`);
  if(!archiveDb||archiveBusy||archiveError||!journal.events.length)return;
