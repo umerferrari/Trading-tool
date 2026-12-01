@@ -1,0 +1,23 @@
+name: One-time exact main Pages recovery
+on:
+  push:
+    branches: [recovery/pages-d94ccce]
+    paths: ['.github/workflows/recover-pages-d94ccce.yml']
+permissions:
+  contents: read
+  actions: write
+jobs:
+  dispatch:
+    if: github.repository == 'umerferrari/Trading-tool' && github.ref == 'refs/heads/recovery/pages-d94ccce'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Dispatch existing Pages workflow only for exact authorized main revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual=$(gh api repos/umerferrari/Trading-tool/branches/main --jq .commit.sha)
+          test "$actual" = 'd94ccce504244be651ad5773484e37ee9bc81499'
+          gh workflow run pages.yml --repo umerferrari/Trading-tool --ref main
