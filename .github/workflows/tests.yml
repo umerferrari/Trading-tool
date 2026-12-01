@@ -25,6 +25,7 @@ jobs:
       - run: python -m py_compile market_history.py test_market_history.py
       - run: python -W error::ResourceWarning -m unittest -v test_release
       - run: python -m py_compile verify_live.py test_release.py
+      - run: python -m unittest discover -s tests -p test_process_profile.py -v
   browser-fixture:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
@@ -45,6 +46,7 @@ jobs:
           REQUIRE_PRO_CHART: '1'
           QA_EVIDENCE_DIR: qa-evidence
           QA_AXE_PATH: qa-tools/axe.min.js
+      - run: python tests/process_profile_acceptance.py
       - name: Compare pinned offline visual baseline
         run: |
           baseline=$(python -c 'import json; print(json.load(open("tests/visual-baseline.json"))["reference_commit"])')
