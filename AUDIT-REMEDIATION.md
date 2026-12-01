@@ -243,3 +243,5 @@ Re-audit: five previously partial implementation requirements meet their documen
 - Python TradingView-reference comparison now preserves exchange decimal prices directly rather than converting through float, rejects noncanonical timestamps/CSV duplicate headers and hashes exact supplied CSV. A real authorized TradingView reference remains necessary; this is not independent parity. Candidate testing pending.
 
 - PR 30 branch research 104 Python tests and three focused Node SQLite archive tests passed (job 142780815319). Adds desktop/mobile actual keyboard-only fixture task walkthrough for all seven workspace buttons, price selection, disclosure and simulated paper controls, sequential focus trace; this does not substitute representative-user or assistive-technology approval. Candidate re-test required.
+
+- Candidate additional mixed-direction browser lifecycle uses the actual scanner, virtual collateral, multi-level depth sweeps, reload recovery paused, opposite realized P&L and fee/cash identity checks. Synthetic input only; does not independently validate the strategy or execute orders. Acceptance pending.

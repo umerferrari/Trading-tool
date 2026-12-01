@@ -343,6 +343,8 @@ def main():
             page.locator('[data-workspace=overview]').click()
             from keyboard_walkthrough import keyboard_walkthrough
             keyboard_walkthrough(browser,fixture,wait_dom,evidence)
+            from directional_paper_acceptance import directional_paper_acceptance
+            directional_paper_acceptance(browser,wait_dom,evidence)
             if evidence and os.environ.get('QA_AXE_PATH'):
                 from accessibility_audit import audit
                 audit(page,evidence,Path(os.environ['QA_AXE_PATH']).resolve())
