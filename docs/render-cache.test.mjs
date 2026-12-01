@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {createRenderCache} from './render-cache.mjs';
+test('identical inputs skip redraw; changes and visibility invalidation redraw',()=>{const c=createRenderCache();assert.ok(c.changed('book',[true,'BTC',[[100,1]]]));assert.equal(c.changed('book',[true,'BTC',[[100,1]]]),false);assert.ok(c.changed('book',[false,'BTC',[]]));assert.ok(c.changed('flow',[false,'BTC',[]]));c.clear();assert.ok(c.changed('book',[false,'BTC',[]]));});
