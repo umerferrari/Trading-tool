@@ -169,6 +169,8 @@ def main():
             assert page.locator('#price').inner_text()=='100.25'
             page.locator('#price-type').select_option('last')
             assert page.locator('#opportunities tr').count()==5
+            wait_dom(page, "document.querySelector('#raw-tape-status').textContent.includes('Local archive:')")
+            wait_dom(page, "new Promise(resolve=>{const r=indexedDB.open('ferrari-raw-tape-v1',1);r.onsuccess=()=>{const db=r.result;const q=db.transaction('events').objectStore('events').getAll();q.onsuccess=()=>{const found=q.result.some(x=>x.kind==='trades'&&JSON.parse(x.raw).channel==='trades');db.close();resolve(found)};q.onerror=()=>{db.close();resolve(false)}};r.onerror=()=>resolve(false)})", timeout=15000)
             assert 'WAIT' in page.locator('#opportunities').inner_text()
             assert page.locator('#paper-panel').is_hidden()
             page.locator('[data-workspace=paper]').click()

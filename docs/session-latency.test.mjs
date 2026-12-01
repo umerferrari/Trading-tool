@@ -1,3 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {sessionLatency} from './chart-core.mjs';
 test('retains historical delays without treating them as new streaming latency',()=>{const r=sessionLatency([{t:1000,received:30000},{t:30001,received:30020},{t:30002,received:30040}],31000,30000);assert.equal(r.all.n,3);assert.equal(r.all.p95,29000);assert.equal(r.observed.n,2);assert.equal(r.observed.p95,38);});
 test('no subscription or no qualifying sample is unavailable',()=>{assert.equal(sessionLatency([{t:1000,received:2000}],3000,2500).observed.n,0);assert.equal(sessionLatency([],3000,0).observed.p95,null);});
+
+test('session diagnostics report rejected timestamps and replay separately',()=>{const rows=[{t:1000,received:1001},{t:2000,received:1999},{t:2001,received:4001},{t:2002},{t:3000,received:3010}];const x=sessionLatency(rows,4000,2000);assert.deepEqual(x.diagnostics,{recent:5,preSubscription:1,negativeClock:1,futureReceipt:1,missingReceipt:1});assert.equal(x.observed.n,1);assert.equal(x.observed.p95,10);});

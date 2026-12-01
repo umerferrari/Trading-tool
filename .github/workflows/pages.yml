@@ -48,7 +48,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: browser-fixture-evidence
+          name: browser-fixture-evidence-${{ github.run_attempt }}
           path: qa-evidence
           if-no-files-found: warn
           retention-days: 14
@@ -65,9 +65,12 @@ jobs:
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: docs
       - uses: actions/deploy-pages@v4
         id: deployment
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
   external-smoke:
     needs: deploy
     runs-on: ubuntu-24.04
@@ -79,7 +82,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python verify_live.py --website --expected-commit "$GITHUB_SHA"
+      - name: Verify exact deployed revision with bounded transient retry
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 5); do
+            if python verify_live.py --website --expected-commit "$GITHUB_SHA"; then exit 0; fi
+            if [ "$attempt" -lt 5 ]; then sleep 15; fi
+          done
+          exit 1
   live-browser:
     needs: deploy
     runs-on: ubuntu-24.04

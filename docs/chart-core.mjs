@@ -17,7 +17,9 @@ export function latencySummary(trades,now=Date.now()){
 export function sessionLatency(trades,now,subscribedAt){
  const all=latencySummary(trades,now);
  const observed=Number.isFinite(subscribedAt)&&subscribedAt>0?latencySummary(trades.filter(t=>t.t>=subscribedAt),now):{n:0,p50:null,p95:null};
- return {all,observed};
+ const recent=trades.filter(t=>t.t>=now-60000&&t.t<=now);
+ const diagnostics={recent:recent.length,preSubscription:recent.filter(t=>Number.isFinite(subscribedAt)&&subscribedAt>0&&t.t<subscribedAt).length,negativeClock:recent.filter(t=>Number.isFinite(t.received)&&t.received<t.t).length,futureReceipt:recent.filter(t=>Number.isFinite(t.received)&&t.received>now).length,missingReceipt:recent.filter(t=>!Number.isFinite(t.received)).length};
+ return {all,observed,diagnostics};
 }
 
 // Chart consumers share closed-candle aggregation for immutable source snapshots.
