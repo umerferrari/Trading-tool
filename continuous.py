@@ -11,6 +11,7 @@ import time
 
 from market_history import COINS, INTERVALS, download
 from directional_validation import direction_report
+from prospective_quality import quality
 
 
 def validate_rows(rows, end, step):
@@ -50,19 +51,21 @@ class Ledger:
                 if target in lookup and closed in lookup:
                     if lookup[closed]!=price: raise ValueError('Archived candle revised; manual review required')
                     db.execute('UPDATE predictions SET realized=? WHERE closed=?',(lookup[target]/price-1,closed))
-    def summary(self, model):
+    def summary(self, model, as_of=None):
+        as_of=int(time.time()*1000) if as_of is None else as_of
         with closing(self.connect()) as db:
             rows=list(db.execute('SELECT p,baseline,threshold,cost,realized FROM predictions WHERE model=? AND realized IS NOT NULL ORDER BY closed',(model,)))
-            pending=db.execute('SELECT COUNT(*) FROM predictions WHERE model=? AND realized IS NULL',(model,)).fetchone()[0]
+            timing=quality(db.execute('SELECT closed,target,generated,realized FROM predictions WHERE model=? ORDER BY closed',(model,)),self.step,as_of)
+            pending=timing['expired_unresolved']+timing['current_pending']
         n=len(rows); brier=base=None; net=0.; trades=0; eq=peak=1.; dd=0.
         if n:
             brier=sum((p-(r>0))**2 for p,b,t,c,r in rows)/n; base=sum((b-(r>0))**2 for p,b,t,c,r in rows)/n
             for p,b,t,c,r in rows:
                 direction=0 if t is None else 1 if p>=t else -1 if p<=1-t else 0
                 delta=direction*r-abs(direction)*c/10000; trades+=bool(direction); net+=delta; eq+=delta; peak=max(peak,eq); dd=max(dd,(peak-eq)/peak)
-        gates={'minimum_200_resolved':n>=200,'minimum_20_trades':trades>=20,'beats_frozen_base_rate':n>0 and brier<base,'positive_net':net>0,'drawdown_under_5pct':dd<=.05,'no_unresolved_targets':pending==0}
-        # A freshly issued next-candle prediction is normally pending; this gate is descriptive, not a promotion decision.
-        return {'resolved':n,'unresolved':pending,'brier':brier,'baseline_brier':base,'trades':trades,'net_fixed_notional':net,'max_drawdown':dd,'review_gates':gates,'directional':direction_report(rows),'automatic_promotion':False,'limitations':'Prospective candle-close labels; assumed cost, fixed-notional research, no actual orders. Missing outcomes remain unresolved.'}
+        gates={'minimum_200_resolved':n>=200,'minimum_20_trades':trades>=20,'beats_frozen_base_rate':n>0 and brier<base,'positive_net':net>0,'drawdown_under_5pct':dd<=.05,'no_unresolved_targets':pending==0,'no_expired_unresolved_targets':timing['expired_unresolved']==0,'complete_matured_coverage':timing['resolved_coverage']==1}
+        # Keep current pending targets separate from missed or expired observations. No promotion decision.
+        return {'resolved':n,'unresolved':pending,'quality':timing,'brier':brier,'baseline_brier':base,'trades':trades,'net_fixed_notional':net,'max_drawdown':dd,'review_gates':gates,'directional':direction_report(rows),'automatic_promotion':False,'limitations':'Prospective candle-close labels; assumed cost, fixed-notional research, no actual orders. Missing outcomes remain unresolved.'}
 
 
 class Worker:
@@ -109,7 +112,7 @@ class Worker:
             with closing(self.ledger.connect()) as db:
                 row=db.execute('SELECT target,generated,p FROM predictions WHERE closed=? AND model=?',(end,mid)).fetchone()
             if row and self.clock()<row[0]:snapshot={'closed_at_ms':end,'target_close_ms':row[0],'generated_at_ms':row[1],'probability_up':row[2]}
-        status={'schema':1,'status':'shadow research only','market':self.coin,'interval':self.interval,'checked_at_ms':self.clock(),'model_id':mid,'inference':snapshot,'validation':self.ledger.summary(mid)}
+        status={'schema':1,'status':'shadow research only','market':self.coin,'interval':self.interval,'checked_at_ms':self.clock(),'model_id':mid,'inference':snapshot,'validation':self.ledger.summary(mid,self.clock())}
         write_json(self.root/'status.json',status);return status
     def attempt(self):
         try:return self.cycle()
