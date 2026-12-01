@@ -327,6 +327,8 @@ def main():
                 page.screenshot(path=str(evidence/'overview-mobile.png'), full_page=True)
                 stats=page.evaluate("({viewport:{width:innerWidth,height:innerHeight},longTaskMs:window.qaLongTasks||[],domNodes:document.querySelectorAll('*').length,navigation:performance.getEntriesByType('navigation').map(x=>({domContentLoaded:x.domContentLoadedEventEnd,load:x.loadEventEnd}))})")
                 (evidence/'fixture-performance.json').write_text(json.dumps(stats,indent=2))
+            page.locator('[data-workspace=analytics]').click()
+            wait_dom(page, "!document.querySelector('#export').disabled")
             # Hold incoming data on automatic retries until the explicit user reconnect.
             # Record the disconnect transition before the one-second retry, without weakening the assertion.
             page.evaluate("""() => {window.qaDisconnect=null;const status=document.querySelector('#status');new MutationObserver(()=>{if(status.textContent==='DISCONNECTED')window.qaDisconnect={state:status.dataset.state,price:document.querySelector('#price').textContent,exportDisabled:document.querySelector('#export').disabled};}).observe(status,{childList:true,subtree:true,attributes:true});}""")
@@ -338,6 +340,7 @@ def main():
             hold_reconnect = False
             page.locator('#reconnect').click()
             wait_dom(page, "document.querySelector('#status').textContent.includes('LIVE MIDS / BOOK LIVE')")
+            page.locator('[data-workspace=overview]').click()
             if evidence and os.environ.get('QA_AXE_PATH'):
                 from accessibility_audit import audit
                 audit(page,evidence,Path(os.environ['QA_AXE_PATH']).resolve())
