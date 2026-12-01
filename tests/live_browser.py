@@ -75,8 +75,11 @@ def main():
         page.locator('#inference-clear').click()
         assert page.locator('#inference-status').inner_text()=='No snapshot loaded'
         page.locator('[data-workspace=paper]').click()
+        page.locator('#paper-policy').select_option('adaptive')
+        wait_dom(page, "document.querySelector('#paper-policy').value==='adaptive' && !document.querySelector('#paper-policy').disabled")
         page.locator('#paper-start').click()
         wait_dom(page, "document.querySelector('#paper-status').textContent.includes('PAPER ACTIVE')")
+        assert page.locator('#paper-policy').is_disabled()
         page.locator('#paper-pause').click()
         wait_dom(page, "document.querySelector('#paper-status').textContent.includes('PAUSED')")
         with page.expect_download() as paper_dl:
@@ -88,6 +91,7 @@ def main():
         page.reload()
         page.locator('[data-workspace=paper]').click()
         wait_dom(page, "document.querySelector('#paper-status').textContent.includes('HALTED')")
+        assert page.locator('#paper-policy').input_value()=='adaptive'
         assert page.locator('#paper-start').is_disabled()
         page.locator('[data-workspace=research]').click()
         page.locator('#public-coin').select_option('ETH')
