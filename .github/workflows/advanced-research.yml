@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test_host_tape.mjs test_host_tape_verify.mjs test_shadow_scanner.mjs test_shadow_journal.mjs
+      - run: node --test test_host_tape.mjs test_host_tape_verify.mjs test_shadow_scanner.mjs test_shadow_journal.mjs test_shadow_quality.mjs
       - run: python -m py_compile advanced.py book_replay.py research_cycle.py testnet_probe.py challenger.py execution_lab.py continuous.py testnet_execution.py price_reference_csv.py background_paper.py research_server.py research_bundle.py prospective_quality.py roundtrip_replay.py test_roundtrip_replay.py host_monitor.py prospective_review.py test_host_monitor.py test_prospective_review.py
   external-read-only:
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
@@ -107,6 +107,8 @@ jobs:
           node-version: '22'
       - run: node shadow_scanner.mjs 360 /tmp/shadow-scanner-evidence/report.json /tmp/shadow-scanner-evidence/journal.ndjson
       - run: node shadow_replay.mjs /tmp/shadow-scanner-evidence/report.json /tmp/shadow-scanner-evidence/journal.ndjson /tmp/shadow-scanner-evidence/verification.json
+      - name: Verify bounded capture quality and directional evidence
+        run: node shadow_quality.mjs /tmp/shadow-scanner-evidence/report.json /tmp/shadow-scanner-evidence/verification.json /tmp/shadow-scanner-evidence/quality.json "$(git rev-parse HEAD)" 360
       - uses: actions/upload-artifact@v4
         if: always()
         with:
