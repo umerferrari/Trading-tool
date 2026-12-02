@@ -7,6 +7,7 @@ import {dirname,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {COINS} from './docs/market.mjs';
 import {replayTape} from './docs/tape-replay.mjs';
+const LOSS_REASONS=new Set(['non-text-frame','oversized-frame','invalid-json','invalid-trades-envelope']);
 const MAX_RAW_BYTES=32768, SOURCE='Hyperliquid public WebSocket raw trade messages and connection markers';
 export class HostTape{
  constructor(path,{maxRecords=10000,maxBytes=16777216}={}){
@@ -20,13 +21,13 @@ export class HostTape{
   const actual=this.db.prepare('SELECT COUNT(*) n,COALESCE(SUM(bytes),0) bytes FROM records').get();
   if(actual.n!==c.retained||actual.bytes!==c.bytes){this.db.close();throw Error('Archive metadata mismatch; manual review required');}
  }
- append(run,kind,received,raw=null,count=null){
+ append(run,kind,received,raw=null,count=null,diagnostic=null){
   if(typeof run!=='string'||!run||run.length>128||!Number.isSafeInteger(received)||received<0||!['attempt','connected','disconnected','trades','local-loss'].includes(kind))throw Error('Invalid archive event');
   if(kind==='trades'){
    if(typeof raw!=='string'||Buffer.byteLength(raw)>MAX_RAW_BYTES)throw Error('Oversized raw trade message');
    const x=JSON.parse(raw);if(x?.channel!=='trades'||!Array.isArray(x.data))throw Error('Invalid trade envelope');
   }else raw=null;
-  const record={run,kind,received,raw};if(kind==='local-loss'){if(!Number.isSafeInteger(count)||count<1)throw Error('Invalid local loss count');record.count=count;}
+  const record={run,kind,received,raw};if(kind==='local-loss'){if(!Number.isSafeInteger(count)||count<1)throw Error('Invalid local loss count');record.count=count;if(diagnostic!==null){if(!LOSS_REASONS.has(diagnostic.reason)||!(diagnostic.bytes===null||Number.isSafeInteger(diagnostic.bytes)&&diagnostic.bytes>=0))throw Error('Invalid local loss diagnostic');record.reason=diagnostic.reason;record.frame_bytes=diagnostic.bytes;}}
   const payload=JSON.stringify(record),bytes=Buffer.byteLength(payload);
   this.db.exec('BEGIN IMMEDIATE');
   try{
@@ -56,7 +57,8 @@ export async function capture(tape,{seconds=0,coins=COINS,clock=Date.now,makeSoc
  if(!Number.isSafeInteger(seconds)||seconds<0||seconds>3600||!Array.isArray(coins)||!coins.length||new Set(coins).size!==coins.length||coins.some(c=>!COINS.includes(c)))throw Error('Invalid capture configuration');
  const run=randomUUID();let connected=false,ws=null,done=false,tradeBatches=0,losses=0,attempts=0,retry=null,timer=null,heartbeat=null,deadline=null,last=0;
  return await new Promise((resolvePromise,reject)=>{
-  function record(kind,raw=null,count=null){tape.append(run,kind,clock(),raw,count);}
+  function record(kind,raw=null,count=null,diagnostic=null){tape.append(run,kind,clock(),raw,count,diagnostic);}
+  function loss(reason,bytes){record('local-loss',null,1,{reason,bytes});losses++;}
   function finish(error=null){if(done)return;done=true;clearTimeout(retry);clearTimeout(timer);clearTimeout(deadline);clearInterval(heartbeat);signal?.removeEventListener('abort',onAbort);
    try{if(connected)record('disconnected');connected=false;}catch(e){error=error||e;}
    try{ws?.close();}catch{}
@@ -68,9 +70,10 @@ export async function capture(tape,{seconds=0,coins=COINS,clock=Date.now,makeSoc
    deadline=setTimeout(guard(()=>{if(ws===socket&&socket.readyState===0)socket.close();}),15000);
    socket.addEventListener('open',guard(()=>{if(ws!==socket)return;clearTimeout(deadline);record('connected');connected=true;last=clock();for(const coin of coins)socket.send(JSON.stringify({method:'subscribe',subscription:{type:'trades',coin}}));}));
    socket.addEventListener('message',guard(e=>{if(ws!==socket||!connected)return;last=clock();const raw=e.data;let msg;
-    if(typeof raw!=='string'||Buffer.byteLength(raw)>MAX_RAW_BYTES){record('local-loss',null,1);losses++;return;}
-    try{msg=JSON.parse(raw);}catch{record('local-loss',null,1);losses++;return;}
-    if(msg?.channel==='trades'){if(!Array.isArray(msg.data)){record('local-loss',null,1);losses++;return;}record('trades',raw);tradeBatches++;}
+    if(typeof raw!=='string'){loss('non-text-frame',null);return;}
+    const bytes=Buffer.byteLength(raw);if(bytes>MAX_RAW_BYTES){loss('oversized-frame',bytes);return;}
+    try{msg=JSON.parse(raw);}catch{loss('invalid-json',bytes);return;}
+    if(msg?.channel==='trades'){if(!Array.isArray(msg.data)){loss('invalid-trades-envelope',bytes);return;}record('trades',raw);tradeBatches++;}
    }));
    socket.addEventListener('error',guard(()=>{if(ws===socket)try{socket.close();}catch{finish(Error('Public socket failed'));}}));
    socket.addEventListener('close',guard(()=>{if(ws!==socket)return;clearTimeout(deadline);if(connected)record('disconnected');connected=false;retry=setTimeout(guard(connect),Math.min(10000,1000*attempts));}));
