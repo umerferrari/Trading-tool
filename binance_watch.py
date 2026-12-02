@@ -1,0 +1,139 @@
+"""Binance USD-M public research monitor; no order endpoints or exchange secrets."""
+import asyncio
+import json
+import logging
+import os
+from pathlib import Path
+import re
+import sqlite3
+import time
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError
+
+from binance_structure import Candle, candidate
+
+REST="https://fapi.binance.com/fapi/v1"
+WS="wss://fstream.binance.com/market/stream?streams="
+SYMBOLS=("BTCUSDT","ETHUSDT","SOLUSDT","XRPUSDT","HYPEUSDT","ZECUSDT")
+STEPS={"15m":900000,"1h":3600000}
+LOG=logging.getLogger("binance-watch")
+
+def now_ms(): return time.time_ns()//1_000_000
+
+def request(url, data=None):
+    payload=None if data is None else json.dumps(data).encode()
+    req=Request(url,data=payload,headers={"Content-Type":"application/json","User-Agent":"FerrariQuantWatch/0.1"})
+    with urlopen(req,timeout=10) as response:
+        raw=response.read(2_000_001)
+        if len(raw)>2_000_000: raise ValueError("response too large")
+        return json.loads(raw)
+
+def history(symbol, interval, cutoff):
+    if symbol not in SYMBOLS or interval not in STEPS: raise ValueError("unknown market")
+    step=STEPS[interval]
+    end=cutoff//step*step
+    rows=request(REST+"/klines?"+urlencode({"symbol":symbol,"interval":interval,"endTime":end-1,"limit":100}))
+    if not isinstance(rows,list) or len(rows)!=100: raise ValueError("incomplete REST history")
+    out=[]
+    for row in rows:
+        if not isinstance(row,list) or len(row)<7 or type(row[0]) is not int or row[6]!=row[0]+step-1:
+            raise ValueError("invalid kline")
+        out.append(Candle(row[0],*map(float,row[1:6])))
+    return out
+
+def closed_event(raw, now):
+    obj=json.loads(raw)
+    d=obj.get("data",{})
+    k=d.get("k",{})
+    if d.get("e")!="kline" or k.get("x") is not True or k.get("i")!="15m": return None
+    symbol=k.get("s")
+    if symbol not in SYMBOLS or d.get("s")!=symbol: return None
+    t=k.get("t"); end=k.get("T"); event=d.get("E")
+    if any(type(v) is not int for v in (t,end,event)) or t%900000 or end!=t+899999: return None
+    if not 0<=now-(end+1)<=90000 or not end<=event<=now+5000: return None
+    return symbol,end+1
+
+class Journal:
+    def __init__(self,path):
+        self.db=sqlite3.connect(path,timeout=10)
+        self.db.execute("PRAGMA journal_mode=WAL")
+        self.db.execute("PRAGMA synchronous=FULL")
+        self.db.execute("CREATE TABLE IF NOT EXISTS alerts (symbol TEXT, closed INTEGER, payload TEXT NOT NULL, delivery TEXT NOT NULL, PRIMARY KEY(symbol,closed))")
+        self.db.commit()
+    def reserve(self,symbol,closed,payload):
+        with self.db:
+            cur=self.db.execute("INSERT OR IGNORE INTO alerts VALUES(?,?,?,?)",(symbol,closed,json.dumps(payload,allow_nan=False),"reserved"))
+            return cur.rowcount==1
+    def state(self,symbol,closed,state):
+        with self.db: self.db.execute("UPDATE alerts SET delivery=? WHERE symbol=? AND closed=?",(state,symbol,closed))
+
+def message(symbol,p):
+    return (f"RESEARCH WATCHLIST — PAPER ONLY\n{symbol} {p['side']} | 15m closed\n"
+            f"Reference entry: {p['entry']:.8g} | SL: {p['stop']:.8g}\n"
+            f"Targets: {', '.join(format(x,'.8g') for x in p['targets'])}\n"
+            f"Illustrative notional: ${p['illustrative_notional']:.2f} | planned risk: ${p['planned_loss']:.2f}\n"
+            f"Estimated net targets: {', '.join(format(x,'.2f') for x in p['estimated_net_targets'])} USDT\n"
+            "No verified win probability; no green signal. Fees assumed; funding, fills and exchange minimums unverified.")
+
+def send(token,chat,body):
+    if not re.fullmatch(r"[0-9]+:[A-Za-z0-9_-]+",token) or not re.fullmatch(r"-?[0-9]+",chat):
+        raise ValueError("invalid local Telegram configuration")
+    url="https://api.telegram.org/bot"+token+"/sendMessage"
+    for attempt in range(2):
+        try:
+            result=request(url,{"chat_id":chat,"text":body,"allow_paid_broadcast":False})
+            return "sent" if result.get("ok") is True else "rejected"
+        except HTTPError as exc:
+            if exc.code!=429 or attempt: return "rejected" if 400<=exc.code<500 else "unknown"
+            try: delay=int(json.loads(exc.read(8192))["parameters"]["retry_after"])
+            except (ValueError,KeyError,TypeError): return "rejected"
+            if not 1<=delay<=30:return "rejected"
+            time.sleep(delay)
+        except Exception:
+            # A timeout can mean the message was delivered. Never blindly resend.
+            return "unknown"
+    return "rejected"
+
+async def run(journal,token,chat):
+    from websockets.asyncio.client import connect
+    streams="/".join(s.lower()+"@kline_15m" for s in SYMBOLS)
+    delay=1
+    while True:
+        try:
+            async with connect(WS+streams,open_timeout=15,close_timeout=5,ping_interval=20,ping_timeout=20,max_size=65536,max_queue=64) as ws:
+                async for raw in ws:
+                    try:
+                        event=closed_event(raw,now_ms())
+                        delay=1
+                        if event is None: continue
+                        symbol,closed=event
+                        fast,slow=await asyncio.gather(asyncio.to_thread(history,symbol,"15m",closed),asyncio.to_thread(history,symbol,"1h",closed))
+                        if not 0<=now_ms()-closed<=90000: continue
+                        p=candidate(fast,slow,closed)
+                        if not p or not journal.reserve(symbol,closed,p): continue
+                        LOG.info("watchlist %s at %s",symbol,closed)
+                        state=await asyncio.to_thread(send,token,chat,message(symbol,p)) if token else "local-only"
+                        journal.state(symbol,closed,state)
+                        LOG.info("delivery %s %s",symbol,state)
+                    except Exception as exc:
+                        LOG.warning("event rejected: %s",type(exc).__name__)
+        except Exception as exc:
+            LOG.warning("stream disconnected: %s; retry in %ss",type(exc).__name__,delay)
+            await asyncio.sleep(delay)
+            delay=min(delay*2,60)
+
+def main():
+    os.umask(0o077)
+    logging.basicConfig(level=logging.INFO,format="%(asctime)s %(levelname)s %(message)s")
+    token=os.getenv("TELEGRAM_BOT_TOKEN","");chat=os.getenv("TELEGRAM_CHAT_ID","")
+    if bool(token)!=bool(chat):raise SystemExit("Set both Telegram variables or neither")
+    if token and (not re.fullmatch(r"[0-9]+:[A-Za-z0-9_-]+",token) or not re.fullmatch(r"-?[0-9]+",chat)):
+        raise SystemExit("Invalid Telegram configuration")
+    root=Path("data/binance-watch");root.mkdir(parents=True,exist_ok=True)
+    journal=Journal(root/"alerts.sqlite3")
+    try: asyncio.run(run(journal,token,chat))
+    except KeyboardInterrupt: pass
+    finally: journal.db.close()
+
+if __name__=="__main__":main()
