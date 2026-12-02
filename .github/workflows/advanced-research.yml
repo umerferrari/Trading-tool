@@ -15,12 +15,12 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements-research.txt
-      - run: python -m unittest -v test_advanced test_challenger test_execution_lab test_live_research test_public_research test_continuous test_testnet_execution test_operations test_price_reconcile test_price_reference_csv test_directional_validation test_research_server test_background_paper test_backend_state test_research_bundle test_prospective_quality test_roundtrip_replay test_host_monitor test_prospective_review
+      - run: python -m unittest -v test_advanced test_challenger test_execution_lab test_live_research test_public_research test_continuous test_testnet_execution test_operations test_price_reconcile test_price_reference_csv test_directional_validation test_research_server test_background_paper test_backend_state test_research_bundle test_prospective_quality test_roundtrip_replay test_host_monitor test_prospective_review test_forward_protocol test_host_preflight
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: node --test test_host_tape.mjs test_host_tape_verify.mjs test_shadow_scanner.mjs test_shadow_journal.mjs test_shadow_quality.mjs test_host_tape_paired.mjs
-      - run: python -m py_compile advanced.py book_replay.py research_cycle.py testnet_probe.py challenger.py execution_lab.py continuous.py testnet_execution.py price_reference_csv.py background_paper.py research_server.py research_bundle.py prospective_quality.py roundtrip_replay.py test_roundtrip_replay.py host_monitor.py prospective_review.py test_host_monitor.py test_prospective_review.py
+      - run: python -m py_compile advanced.py book_replay.py research_cycle.py testnet_probe.py challenger.py execution_lab.py continuous.py testnet_execution.py price_reference_csv.py background_paper.py research_server.py research_bundle.py prospective_quality.py roundtrip_replay.py test_roundtrip_replay.py host_monitor.py prospective_review.py test_host_monitor.py test_prospective_review.py forward_protocol.py host_preflight.py test_forward_protocol.py test_host_preflight.py
   external-read-only:
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
