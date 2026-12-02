@@ -66,6 +66,36 @@ def features(rows):
             "discount":lo is not None and hi is not None and lo<hi and x.c<(lo+hi)/2,
             "premium":lo is not None and hi is not None and lo<hi and x.c>(lo+hi)/2}
 
+def context_features(rows):
+    """Descriptive ICT proxies. No claims about hidden institutional orders."""
+    x=rows[-1]
+    prior=rows[:-1]
+    highs,lows=pivots(prior)
+    # Equal highs/lows within 0.1% are observable potential liquidity pools.
+    def equal(points):
+        return len(points)>=2 and abs(points[-1][1]-points[-2][1])/points[-1][1]<=.001
+    # Last opposite candle before a directional displacement/break proxy.
+    a=features(rows)
+    bullish=next((y for y in reversed(prior[-10:]) if y.c<y.o),None)
+    bearish=next((y for y in reversed(prior[-10:]) if y.c>y.o),None)
+    block=bullish if a["break_up"] and a["displacement"] else bearish if a["break_down"] and a["displacement"] else None
+    # OTE retracement band from confirmed ordered pivot leg, not a trade signal.
+    ote=None
+    if highs and lows:
+        i,h=highs[-1]; j,l=lows[-1]
+        if h>l and i!=j:
+            d=h-l
+            ote={"direction":"up","low":h-.79*d,"high":h-.62*d} if i>j else {"direction":"down","low":l+.62*d,"high":l+.79*d}
+    # Internal liquidity proxy: latest confirmed minor swing within previous 20 bars.
+    ih,il=pivots(prior[-20:],width=1)
+    internal_high=ih[-1][1] if ih else None
+    internal_low=il[-1][1] if il else None
+    return {"equal_highs":equal(highs),"equal_lows":equal(lows),
+            "order_block_proxy":[block.l,block.h] if block else None,
+            "ote_proxy":ote,"internal_high":internal_high,"internal_low":internal_low,
+            "inducement_proxy_high":internal_high is not None and x.h>internal_high>x.c,
+            "inducement_proxy_low":internal_low is not None and x.l<internal_low<x.c}
+
 def candidate(fast,slow,now,capital=20.0,risk_fraction=.01):
     validate(fast,900000,now);validate(slow,3600000,now)
     if not 0<capital<=1000000 or not 0<risk_fraction<=.02: raise ValueError("risk bounds")
@@ -88,5 +118,5 @@ def candidate(fast,slow,now,capital=20.0,risk_fraction=.01):
             "illustrative_notional":notional,"illustrative_cost_rate":cost_rate,
             "planned_loss":notional*(distance/entry+cost_rate),
             "estimated_net_targets":[notional*(abs(t-entry)/entry-cost_rate) for t in targets],
-            "closed_at":x.t+900000,"fast":a,"slow":b,"status":"WATCHLIST_ONLY",
+            "closed_at":x.t+900000,"fast":a,"slow":b,"ict_context":context_features(fast),"status":"WATCHLIST_ONLY",
             "win_probability":None,"execution_allowed":False}
