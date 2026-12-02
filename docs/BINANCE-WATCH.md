@@ -23,3 +23,6 @@ The initial five-symbol preliminary replay failed: 31/90 net profitable outcomes
 
 ## Alert safety and stream overload
 Default mode now records eligible research candidates in SQLite only, even if Telegram credentials exist. The failed baseline may never emit an A+ or executable trade. For explicit paper research only, set `BINANCE_RESEARCH_ALERTS=1` in the private local environment; stale events are discarded before delivery. The WebSocket reader and serialized analysis worker are separate, with a bounded queue and a 45-second receive timeout. Overload is logged and dropped; there is no claim of full gap recovery or guaranteed alert delivery. Production still requires reliable end-to-end coverage measurement, an accepted strategy and an authorized persistent host.
+
+## Replay archive integrity
+The replay CLI now requires the companion `.csv.json` manifests created by `binance_history.py`. It verifies SHA-256, row counts, candle intervals, range and same-symbol identity before running, requires 100-candle warmup coverage and the requested end boundary, and records the two input hashes in the report. Local manifests detect accidental corruption or mismatched exports; they are not signed exchange attestations. This improves repeatability, not strategy performance or live readiness.

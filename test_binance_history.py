@@ -26,4 +26,20 @@ class HistoryTests(unittest.TestCase):
             rows=feed(url);rows[1][0]+=STEP;return rows
         with self.assertRaises(ValueError):collect("ETHUSDT","15m",0,60*STEP,fetch=broken,now=60*STEP)
         with self.assertRaises(ValueError):collect("ETHUSDT","15m",0,60*STEP,fetch=feed,now=59*STEP)
+    def test_replay_archive_integrity(self):
+        import json
+        from binance_replay import load_verified
+        rows=[Candle(i*STEP,10,11,9,10,1) for i in range(100)]
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/"sample.csv"
+            m=save(p,rows,"ETHUSDT","15m")
+            self.assertEqual(load_verified(p,"15m"),(rows,m))
+            with self.assertRaises(ValueError):load_verified(p,"1h")
+            mp=p.with_suffix(".csv.json")
+            mp.write_text(json.dumps(dict(m,rows=99)),encoding="utf-8")
+            with self.assertRaises(ValueError):load_verified(p,"15m")
+            mp.write_text(json.dumps(m),encoding="utf-8")
+            with p.open("a",encoding="utf-8") as f:f.write("\\n")
+            with self.assertRaises(ValueError):load_verified(p,"15m")
+
 if __name__=="__main__":unittest.main()

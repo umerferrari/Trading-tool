@@ -5,6 +5,9 @@ Input CSV: t,o,h,l,c,v, with UTC candle open time in integer milliseconds.
 import argparse
 import csv
 import json
+import hashlib
+import io
+from pathlib import Path
 from math import isfinite
 from bisect import bisect_left
 from binance_structure import Candle, candidate, validate
@@ -16,6 +19,28 @@ HORIZON=16
 def load(path):
     with open(path,newline="",encoding="utf-8") as f:
         return [Candle(int(r["t"]),*(float(r[k]) for k in ("o","h","l","c","v"))) for r in csv.DictReader(f)]
+
+def load_verified(path, interval):
+    """Verify local archive identity and boundaries before CLI replay.
+    A self-authored manifest detects accidental corruption, not malicious forgery.
+    """
+    path=Path(path)
+    step={"15m":FAST,"1h":SLOW}[interval]
+    raw=path.read_bytes()
+    manifest=json.loads(path.with_suffix(path.suffix+".json").read_text(encoding="utf-8"))
+    if (manifest.get("source")!="Binance USD-M public REST klines"
+            or manifest.get("interval")!=interval
+            or not isinstance(manifest.get("symbol"),str) or not manifest["symbol"]
+            or hashlib.sha256(raw).hexdigest()!=manifest.get("sha256")):
+        raise ValueError("archive identity or checksum mismatch")
+    rows=[Candle(int(r["t"]),*(float(r[k]) for k in ("o","h","l","c","v")))
+          for r in csv.DictReader(io.StringIO(raw.decode("utf-8"),newline=""))]
+    if (not 60<=len(rows)<=40000 or manifest.get("rows")!=len(rows)
+            or manifest.get("start_ms")!=rows[0].t
+            or manifest.get("end_exclusive_ms")!=rows[-1].t+step):
+        raise ValueError("archive range or row count mismatch")
+    validate(rows,step,rows[-1].t+step)
+    return rows,manifest
 
 def simulate(p, bars, cost_rate=.002):
     """Next open entry; stop first if both levels touched; no synthetic favorable fills."""
@@ -84,6 +109,16 @@ def main():
     p.add_argument("--start-ms",type=int,required=True);p.add_argument("--end-ms",type=int,required=True)
     p.add_argument("--cost-rate",type=float,default=.002)
     a=p.parse_args()
-    print(json.dumps(replay(load(a.fast),load(a.slow),a.start_ms,a.end_ms,cost_rate=a.cost_rate),allow_nan=False,indent=2))
+    fast,fm=load_verified(a.fast,"15m")
+    slow,sm=load_verified(a.slow,"1h")
+    if fm["symbol"]!=sm["symbol"]:
+        p.error("15m and 1h archives must identify the same symbol")
+    if not (fast[0].t+100*FAST<=a.start_ms and slow[0].t+100*SLOW<=a.start_ms
+            and a.end_ms<=fast[-1].t+FAST
+            and a.end_ms//SLOW*SLOW<=slow[-1].t+SLOW):
+        p.error("archives must cover requested range and warmup")
+    report=replay(fast,slow,a.start_ms,a.end_ms,cost_rate=a.cost_rate)
+    report["archive_identity"]={"symbol":fm["symbol"],"fast_sha256":fm["sha256"],"slow_sha256":sm["sha256"]}
+    print(json.dumps(report,allow_nan=False,indent=2))
 
 if __name__=="__main__":main()
