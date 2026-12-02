@@ -2,9 +2,9 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import patch, Mock
 from binance_structure import Candle, validate, features, candidate
-from binance_watch import Journal, closed_event, send
+from binance_watch import Journal, closed_event, send, evaluate_event
 
 STEP=900000
 
@@ -55,5 +55,28 @@ class DeliveryTests(unittest.TestCase):
     def test_free_send(self,req):
         self.assertEqual(send("123:fake","123","test"),"sent")
         self.assertFalse(req.call_args.args[1]["allow_paid_broadcast"])
+
+class AlertPolicyTests(unittest.IsolatedAsyncioTestCase):
+    async def test_failed_strategy_is_local_only_by_default(self):
+        closed=100000
+        journal=Mock()
+        journal.reserve.return_value=True
+        p={"side":"LONG","closed_at":closed}
+        gate={"eligible":True}
+        with patch("binance_watch.now_ms",return_value=closed+100), \
+             patch("binance_watch.history",return_value=[]), \
+             patch("binance_watch.candidate",return_value=p), \
+             patch("binance_watch.market_snapshot",return_value=({}, {}, {}, {})), \
+             patch("binance_watch.market_gate",return_value=gate), \
+             patch("binance_watch.send") as sender:
+            await evaluate_event(journal,"123:fake","123",("ETHUSDT",closed),False)
+            sender.assert_not_called()
+            journal.state.assert_called_once_with("ETHUSDT",closed,"local-only")
+    async def test_stale_event_has_no_side_effect(self):
+        journal=Mock()
+        with patch("binance_watch.now_ms",return_value=200000), patch("binance_watch.history") as history:
+            await evaluate_event(journal,"123:fake","123",("ETHUSDT",100000),True)
+            history.assert_not_called()
+            journal.reserve.assert_not_called()
 
 if __name__=="__main__":unittest.main()
