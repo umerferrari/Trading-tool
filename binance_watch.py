@@ -12,6 +12,7 @@ from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 
 from binance_structure import Candle, candidate
+from binance_market_gate import market_gate
 
 REST="https://fapi.binance.com/fapi/v1"
 WS="wss://fstream.binance.com/market/stream?streams="
@@ -42,6 +43,15 @@ def history(symbol, interval, cutoff):
         out.append(Candle(row[0],*map(float,row[1:6])))
     return out
 
+def market_snapshot(symbol):
+    query="?"+urlencode({"symbol":symbol})
+    info=request(REST+"/exchangeInfo")
+    meta=next(x for x in info["symbols"] if x["symbol"]==symbol)
+    book=request(REST+"/ticker/bookTicker"+query)
+    mark=request(REST+"/premiumIndex"+query)
+    oi=request(REST+"/openInterest"+query)
+    return meta,book,mark,oi
+
 def closed_event(raw, now):
     obj=json.loads(raw)
     d=obj.get("data",{})
@@ -69,12 +79,17 @@ class Journal:
         with self.db: self.db.execute("UPDATE alerts SET delivery=? WHERE symbol=? AND closed=?",(state,symbol,closed))
 
 def message(symbol,p):
-    return (f"RESEARCH WATCHLIST — PAPER ONLY\n{symbol} {p['side']} | 15m closed\n"
-            f"Reference entry: {p['entry']:.8g} | SL: {p['stop']:.8g}\n"
-            f"Targets: {', '.join(format(x,'.8g') for x in p['targets'])}\n"
-            f"Illustrative notional: ${p['illustrative_notional']:.2f} | planned risk: ${p['planned_loss']:.2f}\n"
-            f"Estimated net targets: {', '.join(format(x,'.2f') for x in p['estimated_net_targets'])} USDT\n"
-            "No verified win probability; no green signal. Fees assumed; funding, fills and exchange minimums unverified.")
+    g=p["market_gate"]
+    from datetime import datetime, timezone, timedelta
+    ts=datetime.fromtimestamp(p["closed_at"]/1000,timezone(timedelta(hours=5))).isoformat(timespec="minutes")
+    return (f"PAPER WATCHLIST — GREEN NAHI\n{symbol} {p['side']} | {ts} PKT\n"
+            f"Entry reference: {g['entry']} | SL: {g['stop']}\n"
+            f"TP1/2/3: {', '.join(g['targets'])}\n"
+            f"Quantity: {g['quantity']} | Notional: {float(g['notional']):.2f} USDT\n"
+            f"Planned risk: {float(g['planned_risk']):.2f} USDT | Max assumed leverage: 2x\n"
+            f"Net TP estimates: {', '.join(format(float(x),'.2f') for x in g['net_targets'])} USDT\n"
+            f"Volume ratio: {p['fast']['volume_ratio']:.2f} | Funding: {g['funding_rate']}\n"
+            "A+ probability verify nahi hui. Costs assumed hain; realized loss guarantee nahi.")
 
 def send(token,chat,body):
     if not re.fullmatch(r"[0-9]+:[A-Za-z0-9_-]+",token) or not re.fullmatch(r"-?[0-9]+",chat):
@@ -111,7 +126,16 @@ async def run(journal,token,chat):
                         fast,slow=await asyncio.gather(asyncio.to_thread(history,symbol,"15m",closed),asyncio.to_thread(history,symbol,"1h",closed))
                         if not 0<=now_ms()-closed<=90000: continue
                         p=candidate(fast,slow,closed)
-                        if not p or not journal.reserve(symbol,closed,p): continue
+                        if not p: continue
+                        snapshot=await asyncio.to_thread(market_snapshot,symbol)
+                        observed=now_ms()
+                        if not 0<=observed-closed<=90000: continue
+                        gate=market_gate(p,*snapshot,observed)
+                        if not gate["eligible"]:
+                            LOG.info("risk gate blocked %s: %s",symbol,gate["reason"])
+                            continue
+                        p["market_gate"]=gate
+                        if not journal.reserve(symbol,closed,p): continue
                         LOG.info("watchlist %s at %s",symbol,closed)
                         state=await asyncio.to_thread(send,token,chat,message(symbol,p)) if token else "local-only"
                         journal.state(symbol,closed,state)
