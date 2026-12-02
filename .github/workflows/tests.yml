@@ -28,6 +28,7 @@ jobs:
       - run: python -m unittest discover -s tests -p test_process_profile.py -v
       - run: python -m unittest discover -s tests -p test_live_release.py -v
       - run: bash -n scripts/install-browser.sh
+      - run: python -m unittest discover -s tests -p test_browser_install.py -v
   browser-fixture:
     runs-on: ubuntu-24.04
     timeout-minutes: 18
