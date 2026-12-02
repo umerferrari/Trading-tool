@@ -2,6 +2,7 @@
 import json
 import time
 from playwright.sync_api import sync_playwright
+from live_release import read_release
 
 URL = 'https://umerferrari.github.io/Trading-tool/'
 COINS = ('BTC','ETH','SOL','HYPE','AVAX')
@@ -25,6 +26,7 @@ def main():
         page.on('pageerror', lambda e: errors.append(str(e)))
         response = page.goto(URL, wait_until='domcontentloaded', timeout=60000)
         assert response and response.ok, 'Website did not return HTTP success'
+        release=read_release(page,URL)
         page.locator('[data-workspace=research]').wait_for(timeout=15000)
         wait_dom(page, "document.querySelector('#status').textContent.includes('LIVE MIDS / BOOK LIVE')", timeout=90000)
         for coin in COINS:
@@ -112,6 +114,8 @@ def main():
         wait_dom(page, "document.querySelector('#status').textContent.includes('LIVE MIDS / BOOK LIVE')", timeout=90000)
         assert not errors, errors
         print('PASS: deployed HTML, actual market mids/books, candles, trade tape, export, report rejection, mobile width, reconnect; no orders.')
+        assert read_release(page,URL,release)==release
+        print('Browser acceptance bound to release:',release)
         browser.close()
 
 
