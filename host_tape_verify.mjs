@@ -17,13 +17,13 @@ function index(rows,coin){
 }
 export function compareArchive(archive,restByCoin){
  if(archive?.schema!==1||!Array.isArray(archive.records)||archive.records.length>1000||archive.retained!==archive.records.length)throw Error('Invalid archive');
- const ws=Object.fromEntries(COINS.map(c=>[c,[]]));let connected=false,losses=0,backwards=0,prior=-1;
+ const ws=Object.fromEntries(COINS.map(c=>[c,[]]));let connected=false,losses=0,backwards=0,prior=-1;const lossReasons={};let largestDroppedFrameBytes=null;
  for(const record of archive.records){
   if(record.run!==archive.run||!Number.isSafeInteger(record.received)||record.received<0)throw Error('Invalid receipt/run');
   if(record.received<prior)backwards++;prior=record.received;
   if(record.kind==='attempt'||record.kind==='disconnected'){connected=false;continue;}
   if(record.kind==='connected'){connected=true;continue;}
-  if(record.kind==='local-loss'){if(!Number.isSafeInteger(record.count)||record.count<1)throw Error('Invalid loss marker');losses+=record.count;continue;}
+  if(record.kind==='local-loss'){if(!Number.isSafeInteger(record.count)||record.count<1)throw Error('Invalid loss marker');losses+=record.count;const reason=record.reason??'legacy-unspecified';if(!['legacy-unspecified','non-text-frame','oversized-frame','invalid-json','invalid-trades-envelope'].includes(reason)||!(record.frame_bytes===undefined||record.frame_bytes===null||Number.isSafeInteger(record.frame_bytes)&&record.frame_bytes>=0))throw Error('Invalid loss diagnostic');lossReasons[reason]=(lossReasons[reason]??0)+record.count;if(Number.isSafeInteger(record.frame_bytes))largestDroppedFrameBytes=Math.max(largestDroppedFrameBytes??0,record.frame_bytes);continue;}
   if(record.kind!=='trades'||typeof record.raw!=='string'||Buffer.byteLength(record.raw)>32768)throw Error('Invalid raw record');
   const m=JSON.parse(record.raw);if(m.channel!=='trades'||!Array.isArray(m.data))throw Error('Invalid trade envelope');
   if(!connected){losses++;continue;}
@@ -38,7 +38,7 @@ export function compareArchive(archive,restByCoin){
   return {coin,ws_unique:a.size,rest_unique:b.size,matched:matches,mismatched:mismatches,rest_only_within_ws_timestamp_range:restOnly,ws_first_ms:a.size?first:null,ws_last_ms:a.size?last:null,
    state:mismatches?'MISMATCH':matches?'OVERLAP MATCH':'NO OVERLAP'};
  });
- return {schema:1,run:archive.run,markets:rows,local_loss_count:losses,backward_receipt_count:backwards,archive_evictions:archive.evicted,possible_unpersisted_loss:archive.unpersistedLoss??0,all_markets_overlap:rows.every(r=>r.matched>0&&r.mismatched===0),complete_exchange_coverage:false,limitations:'Exact identity/value overlap between public REST and WS on same exchange. REST-only rows are observations, not a calibrated completeness metric; independent venue parity and continuous coverage remain unverified.'};
+ return {schema:1,run:archive.run,markets:rows,local_loss_count:losses,local_loss_reasons:lossReasons,largest_dropped_frame_bytes:largestDroppedFrameBytes,backward_receipt_count:backwards,archive_evictions:archive.evicted,possible_unpersisted_loss:archive.unpersistedLoss??0,all_markets_overlap:rows.every(r=>r.matched>0&&r.mismatched===0),complete_exchange_coverage:false,limitations:'Exact identity/value overlap between public REST and WS on same exchange. REST-only rows are observations, not a calibrated completeness metric; independent venue parity and continuous coverage remain unverified.'};
 }
 export function checkDatabase(path,archive){
  const db=new DatabaseSync(path,{readOnly:true});try{
