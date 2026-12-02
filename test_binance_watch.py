@@ -79,4 +79,55 @@ class AlertPolicyTests(unittest.IsolatedAsyncioTestCase):
             history.assert_not_called()
             journal.reserve.assert_not_called()
 
+
+class ReplayTests(unittest.TestCase):
+    def setUp(self):
+        self.plan = {"side":"LONG","entry":100,"stop":99,"targets":[102],
+                     "illustrative_notional":20}
+
+    def test_ambiguous_candle_uses_stop_first(self):
+        from binance_replay import simulate
+        result = simulate(self.plan,[Candle(0,100,103,98,102,10)])
+        self.assertEqual(result["reason"],"stop")
+        self.assertEqual(result["exit"],99)
+        self.assertAlmostEqual(result["net_usdt"],-.24)
+
+    def test_gap_stop_uses_adverse_open(self):
+        from binance_replay import simulate
+        result = simulate(self.plan,[Candle(0,100,101,99.5,100,10),
+                                     Candle(STEP,97,98,96,97,10)])
+        self.assertEqual(result["reason"],"stop")
+        self.assertEqual(result["exit"],97)
+        self.assertAlmostEqual(result["net_usdt"],-.64)
+
+    def test_short_target_includes_round_trip_cost(self):
+        from binance_replay import simulate
+        plan = dict(self.plan,side="SHORT",stop=101,targets=[98])
+        result = simulate(plan,[Candle(0,100,100.5,97,98,10)])
+        self.assertEqual(result["reason"],"target")
+        self.assertAlmostEqual(result["net_usdt"],.36)
+
+    def test_invalid_entry_or_cost(self):
+        from binance_replay import simulate
+        self.assertIsNone(simulate(self.plan,[Candle(0,101,103,100,102,10)]))
+        with self.assertRaises(ValueError):
+            simulate(self.plan,[Candle(0,100,101,99,100,10)],cost_rate=-.01)
+
+    def test_replay_only_passes_closed_candles_to_strategy(self):
+        from binance_replay import replay, FAST, SLOW
+        def no_signal(fast,slow,closed,capital):
+            self.assertEqual(fast[-1].t+FAST,closed)
+            self.assertLessEqual(slow[-1].t+SLOW,closed)
+            self.assertLess(closed-(slow[-1].t+SLOW),SLOW)
+            self.assertEqual(len(fast),100)
+            self.assertEqual(len(slow),100)
+            return None
+        with patch("binance_replay.candidate",side_effect=no_signal) as strategy:
+            report = replay(candles(460,FAST),candles(115,SLOW),400*FAST,460*FAST)
+        self.assertGreater(strategy.call_count,0)
+        self.assertEqual(report["total"]["trades"],0)
+        self.assertEqual(report["ending_equity"],20)
+        self.assertFalse(report["production_accepted"])
+        self.assertIsNone(report["validated_probability"])
+
 if __name__=="__main__":unittest.main()
