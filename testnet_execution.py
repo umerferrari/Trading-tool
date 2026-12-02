@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import secrets
 import time
+import tempfile
 
 TESTNET='https://api.hyperliquid-testnet.xyz'
 MAX_NOTIONAL=25.0
@@ -20,18 +21,28 @@ def validate_order(coin,qty,price,mid):
 
 def write_journal(path,record,exclusive=False):
     path=Path(path);path.parent.mkdir(parents=True,exist_ok=True)
+    if path.is_symlink():raise ValueError('Symlink journal refused')
     if exclusive:
-        with path.open('x',encoding='utf-8') as f:
+        fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
+        with os.fdopen(fd,'w',encoding='utf-8') as f:
             json.dump(record,f,allow_nan=False);f.flush();os.fsync(f.fileno())
     else:
-        tmp=path.with_suffix('.tmp')
-        with tmp.open('w',encoding='utf-8') as f:
-            json.dump(record,f,allow_nan=False);f.flush();os.fsync(f.fileno())
-        tmp.replace(path)
+        fd,tmp=tempfile.mkstemp(prefix='.testnet-journal-',dir=path.parent)
+        try:
+            with os.fdopen(fd,'w',encoding='utf-8') as f:
+                json.dump(record,f,allow_nan=False);f.flush();os.fsync(f.fileno())
+            os.replace(tmp,path)
+        finally:
+            if os.path.exists(tmp):os.unlink(tmp)
+    fd=os.open(path.parent,os.O_RDONLY|os.O_DIRECTORY)
+    try:os.fsync(fd)
+    finally:os.close(fd)
+
 
 
 def reconcile(api,record,path):
     """Only query/cancel the journaled client ID; never submit again."""
+    if Path(path).is_symlink():raise ValueError('Symlink journal refused')
     if record['network']!=TESTNET or record['address'].lower()!=api.address.lower() or record['coin'] not in ('BTC','ETH','SOL','HYPE','AVAX') or not re.fullmatch(r'0x[0-9a-f]{32}',record['cloid']):raise ValueError('Invalid testnet journal binding')
     try:
         api.cancel(record['coin'],record['cloid'])
@@ -62,8 +73,10 @@ def exercise(api,coin,qty,price,path):
         record['submission']='resting acknowledged' if len(states)==1 and 'resting' in states[0] else 'not confirmed resting'
     except Exception as exc:
         record['submission']='unknown';record['error_type']=type(exc).__name__
-    # Always cancel/query after a submission attempt, even if response was lost.
-    return reconcile(api,record,path)
+    # Persist acknowledgment before cancellation; on journal failure still reconcile.
+    try:write_journal(path,record)
+    finally:result=reconcile(api,record,path)
+    return result
 
 
 class SDK:
