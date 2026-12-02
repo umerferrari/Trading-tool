@@ -1,0 +1,14 @@
+[Unit]
+Description=Ferrari Quant Binance paper research watch
+After=network-online.target
+[Service]
+Type=simple
+WorkingDirectory=%h/Trading-tool
+EnvironmentFile=-%h/.config/ferrari-quant/telegram.env
+ExecStart=%h/Trading-tool/.venv/bin/python binance_watch.py
+Restart=always
+RestartSec=20
+UMask=0077
+NoNewPrivileges=true
+[Install]
+WantedBy=default.target
