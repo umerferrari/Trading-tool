@@ -20,5 +20,5 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements-binance-watch.txt
-      - run: python -m py_compile binance_structure.py binance_watch.py binance_market_gate.py binance_replay.py
-      - run: python -m unittest -v test_binance_watch test_binance_market_gate
+      - run: python -m py_compile binance_structure.py binance_watch.py binance_market_gate.py binance_replay.py binance_history.py
+      - run: python -m unittest -v test_binance_watch test_binance_market_gate test_binance_history
