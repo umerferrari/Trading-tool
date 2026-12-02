@@ -110,42 +110,73 @@ def send(token,chat,body):
             return "unknown"
     return "rejected"
 
-async def run(journal,token,chat):
+async def evaluate_event(journal,token,chat,event,research_alerts):
+    symbol,closed=event
+    if not 0<=now_ms()-closed<=90000:return
+    fast,slow=await asyncio.gather(asyncio.to_thread(history,symbol,"15m",closed),asyncio.to_thread(history,symbol,"1h",closed))
+    if not 0<=now_ms()-closed<=90000:return
+    p=candidate(fast,slow,closed)
+    if not p:return
+    snapshot=await asyncio.to_thread(market_snapshot,symbol)
+    observed=now_ms()
+    if not 0<=observed-closed<=90000:return
+    gate=market_gate(p,*snapshot,observed)
+    if not gate["eligible"]:
+        LOG.info("risk gate blocked %s: %s",symbol,gate["reason"])
+        return
+    p["market_gate"]=gate
+    if not journal.reserve(symbol,closed,p):return
+    LOG.info("watchlist %s at %s",symbol,closed)
+    # Failed baseline: retain candidates locally by default. Explicit research
+    # opt-in never changes their grade or authorizes trading.
+    state="local-only"
+    if token and research_alerts:
+        if 0<=now_ms()-closed<=90000:
+            state=await asyncio.to_thread(send,token,chat,message(symbol,p))
+        else:
+            state="expired"
+    journal.state(symbol,closed,state)
+    LOG.info("delivery %s %s",symbol,state)
+
+async def run(journal,token,chat,research_alerts=False):
     from websockets.asyncio.client import connect
     streams="/".join(s.lower()+"@kline_15m" for s in SYMBOLS)
     delay=1
-    while True:
-        try:
-            async with connect(WS+streams,open_timeout=15,close_timeout=5,ping_interval=20,ping_timeout=20,max_size=65536,max_queue=64) as ws:
-                async for raw in ws:
-                    try:
-                        event=closed_event(raw,now_ms())
+    queue=asyncio.Queue(maxsize=2*len(SYMBOLS))
+    # One worker keeps SQLite access serialized while the reader stays responsive.
+    # Bounded queue and freshness gates intentionally discard overload, not invent data.
+    async def worker():
+        while True:
+            event=await queue.get()
+            try:
+                await evaluate_event(journal,token,chat,event,research_alerts)
+            except Exception as exc:
+                LOG.warning("event rejected: %s",type(exc).__name__)
+            finally:
+                queue.task_done()
+    task=asyncio.create_task(worker())
+    try:
+        while True:
+            try:
+                async with connect(WS+streams,open_timeout=15,close_timeout=5,ping_interval=20,ping_timeout=20,max_size=65536,max_queue=64) as ws:
+                    while True:
+                        raw=await asyncio.wait_for(ws.recv(),timeout=45)
                         delay=1
-                        if event is None: continue
-                        symbol,closed=event
-                        fast,slow=await asyncio.gather(asyncio.to_thread(history,symbol,"15m",closed),asyncio.to_thread(history,symbol,"1h",closed))
-                        if not 0<=now_ms()-closed<=90000: continue
-                        p=candidate(fast,slow,closed)
-                        if not p: continue
-                        snapshot=await asyncio.to_thread(market_snapshot,symbol)
-                        observed=now_ms()
-                        if not 0<=observed-closed<=90000: continue
-                        gate=market_gate(p,*snapshot,observed)
-                        if not gate["eligible"]:
-                            LOG.info("risk gate blocked %s: %s",symbol,gate["reason"])
-                            continue
-                        p["market_gate"]=gate
-                        if not journal.reserve(symbol,closed,p): continue
-                        LOG.info("watchlist %s at %s",symbol,closed)
-                        state=await asyncio.to_thread(send,token,chat,message(symbol,p)) if token else "local-only"
-                        journal.state(symbol,closed,state)
-                        LOG.info("delivery %s %s",symbol,state)
-                    except Exception as exc:
-                        LOG.warning("event rejected: %s",type(exc).__name__)
-        except Exception as exc:
-            LOG.warning("stream disconnected: %s; retry in %ss",type(exc).__name__,delay)
-            await asyncio.sleep(delay)
-            delay=min(delay*2,60)
+                        try:
+                            event=closed_event(raw,now_ms())
+                            if event is not None:
+                                queue.put_nowait(event)
+                        except asyncio.QueueFull:
+                            LOG.warning("watch queue full; candidate dropped")
+                        except (ValueError,TypeError,AttributeError):
+                            LOG.warning("malformed stream event rejected")
+            except Exception as exc:
+                LOG.warning("stream disconnected: %s; retry in %ss",type(exc).__name__,delay)
+                await asyncio.sleep(delay)
+                delay=min(delay*2,60)
+    finally:
+        task.cancel()
+        await asyncio.gather(task,return_exceptions=True)
 
 def main():
     os.umask(0o077)
@@ -156,7 +187,8 @@ def main():
         raise SystemExit("Invalid Telegram configuration")
     root=Path("data/binance-watch");root.mkdir(parents=True,exist_ok=True)
     journal=Journal(root/"alerts.sqlite3")
-    try: asyncio.run(run(journal,token,chat))
+    research_alerts=os.getenv("BINANCE_RESEARCH_ALERTS", "0")=="1"
+    try: asyncio.run(run(journal,token,chat,research_alerts))
     except KeyboardInterrupt: pass
     finally: journal.db.close()
 
