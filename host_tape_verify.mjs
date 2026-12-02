@@ -51,7 +51,7 @@ export function checkDatabase(path,archive){
   return {integrity:'ok',export_exact:true,retained_records:tot.n,retained_payload_bytes:tot.bytes,database_file_bytes:size,record_cap:cfg.cap,payload_byte_cap:cfg.bytecap,evicted:cfg.evicted,limitations:'File size measured after clean close on test host; long-running filesystem capacity must be monitored separately.'};
  }finally{db.close();}
 }
-async function rest(coin){
+export async function rest(coin){
  const res=await fetch('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'recentTrades',coin}),signal:AbortSignal.timeout(15000),redirect:'error'});
  if(!res.ok)throw Error('Public REST HTTP '+res.status);
  const reader=res.body.getReader(),chunks=[];let size=0;try{while(true){const x=await reader.read();if(x.done)break;size+=x.value.length;if(size>2000000){await reader.cancel();throw Error('Oversized REST sample');}chunks.push(Buffer.from(x.value));}}finally{reader.releaseLock();}
