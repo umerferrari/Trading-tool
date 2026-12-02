@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from testnet_execution import exercise,reconcile,validate_order,TESTNET
+from testnet_execution import exercise,reconcile,validate_order,write_journal,TESTNET
 
 class Fake:
     address='0xfixture'
@@ -37,4 +37,24 @@ class LifecycleTests(unittest.TestCase):
             a=Fake();p=Path(d)/'j';r=exercise(a,'ETH',.2,98,p);r['network']='https://api.hyperliquid.xyz';a.calls=[]
             with self.assertRaises(ValueError):reconcile(a,r,p)
             self.assertEqual(a.calls,[])
+    def test_symlink_journal_refuses_before_order_or_cancel(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);victim=root/'victim';victim.write_text('untouched')
+            path=root/'link';path.symlink_to(victim);a=Fake()
+            with self.assertRaises((ValueError,FileExistsError)):exercise(a,'ETH',.2,98,path)
+            self.assertEqual(a.calls,[])
+            with self.assertRaises(ValueError):write_journal(path,{'test':True})
+            self.assertEqual(victim.read_text(),'untouched')
+    def test_private_journal_and_acknowledgment_before_cancel(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/'order.json'
+            class Inspect(Fake):
+                def cancel(self,*args):
+                    self_case.assertEqual(json.loads(p.read_text())['submission'],'resting acknowledged')
+                    super().cancel(*args)
+            self_case=self
+            r=exercise(Inspect(),'ETH',.2,98,p)
+            self.assertEqual(r['result'],'verified canceled / flat')
+            self.assertEqual(p.stat().st_mode&0o777,0o600)
+            self.assertEqual(list(Path(d).iterdir()),[p])
 if __name__=='__main__':unittest.main()
